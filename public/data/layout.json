@@ -1,0 +1,75 @@
+{
+  "meta": {
+    "name": "广州中医药大学 · 大学城校区",
+    "source": "https://www.gzucm.edu.cn/xxgk/xxdy.htm",
+    "sourceImage": "dxc-2d-map.jpg",
+    "note": "坐标按官网平面图（900×644 px）估算（overlay 人工核对），像素坐标未现场测绘；均为 estimated。",
+    "confidence": "estimated"
+  },
+  "campus": {
+    "outlinePx": [
+      [112, 392], [288, 302], [440, 228], [462, 96], [588, 133], [706, 214],
+      [812, 324], [330, 520], [180, 452]
+    ]
+  },
+  "water": [
+    {
+      "id": "river-main",
+      "label": "校区水系（西北—东南）",
+      "pointsPx": [
+        [470, 300], [500, 318], [530, 336], [558, 342], [586, 336],
+        [614, 344], [648, 358], [686, 372], [724, 380]
+      ],
+      "widthPx": 18
+    },
+    {
+      "id": "river-west",
+      "label": "西侧支流",
+      "pointsPx": [[330, 470], [392, 472], [450, 486], [486, 480]],
+      "widthPx": 12
+    }
+  ],
+  "paths": [
+    {
+      "id": "main-axis",
+      "label": "中轴主路",
+      "pointsPx": [[260, 400], [360, 372], [470, 404], [560, 432], [650, 420]],
+      "widthPx": 12
+    },
+    {
+      "id": "north-road",
+      "label": "北环路",
+      "pointsPx": [[470, 104], [560, 150], [660, 210], [760, 262]],
+      "widthPx": 8
+    },
+    {
+      "id": "east-road",
+      "label": "东环路",
+      "pointsPx": [[700, 230], [740, 300], [720, 380], [660, 430]],
+      "widthPx": 8
+    }
+  ],
+  "greenZones": [
+    {
+      "id": "green-northwest",
+      "label": "西北绿地",
+      "pointsPx": [[300, 330], [430, 230], [470, 210], [480, 300], [400, 360]]
+    },
+    {
+      "id": "green-east",
+      "label": "东侧绿地",
+      "pointsPx": [[660, 290], [700, 290], [690, 360], [650, 360]]
+    }
+  ],
+  "buildings": [
+    { "id": "b-main", "label": "主楼群", "centerPx": [332, 352], "sizePx": [96, 66], "height": 46, "rotation": 14, "kind": "teaching" },
+    { "id": "b-west", "label": "西区楼群", "centerPx": [222, 512], "sizePx": [86, 56], "height": 34, "rotation": 14, "kind": "teaching" },
+    { "id": "b-south", "label": "南区楼群", "centerPx": [380, 510], "sizePx": [118, 76], "height": 40, "rotation": 14, "kind": "teaching" },
+    { "id": "b-north", "label": "北区楼群", "centerPx": [556, 236], "sizePx": [112, 78], "height": 44, "rotation": 20, "kind": "teaching" },
+    { "id": "b-dorms-west", "label": "西区宿舍群", "centerPx": [262, 404], "sizePx": [80, 50], "height": 28, "rotation": 14, "kind": "teaching" },
+    { "id": "b-library", "label": "图书馆", "centerPx": [522, 300], "sizePx": [84, 46], "height": 48, "rotation": 12, "kind": "library" },
+    { "id": "b-museum", "label": "广东中医药博物馆", "centerPx": [440, 296], "sizePx": [64, 44], "height": 34, "rotation": 12, "kind": "museum" },
+    { "id": "b-sport-north", "label": "北区运动场", "centerPx": [688, 300], "sizePx": [46, 82], "height": 9, "rotation": 0, "kind": "stadium" },
+    { "id": "b-sport-west", "label": "西区运动场", "centerPx": [226, 362], "sizePx": [100, 66], "height": 9, "rotation": 14, "kind": "stadium" }
+  ]
+}

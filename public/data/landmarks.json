@@ -1,0 +1,76 @@
+{
+  "meta": {
+    "university": "广州中医药大学",
+    "campus": "大学城校区",
+    "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+    "note": "坐标按官网平面图（900×644 px）估算（overlay 人工核对），均为 estimated；简介参照官网「校园景观」页整理。",
+    "confidence": "estimated"
+  },
+  "landmarks": [
+    {
+      "id": "library",
+      "name": "图书馆",
+      "type": "building",
+      "positionPx": [522, 300],
+      "height": 48,
+      "sizePx": [84, 46],
+      "rotation": 12,
+      "confidence": "estimated",
+      "summary": "校区学习与文献中心，临水系而建，是大学城校区重要的标志性建筑之一。",
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "tags": ["核心地标", "学习"]
+    },
+    {
+      "id": "museum",
+      "name": "广东中医药博物馆",
+      "type": "building",
+      "positionPx": [440, 296],
+      "height": 34,
+      "sizePx": [64, 44],
+      "rotation": 12,
+      "confidence": "estimated",
+      "summary": "广东中医药博物馆是全国高校首批国家二级博物馆，集中展示中医药文化与岭南医药特色。",
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "tags": ["核心地标", "博物馆"]
+    },
+    {
+      "id": "motto-stone",
+      "name": "校训石",
+      "type": "scenic",
+      "positionPx": [652, 408],
+      "height": 8,
+      "sizePx": [22, 14],
+      "rotation": 0,
+      "confidence": "estimated",
+      "summary": "镌刻学校校训的景观石，是校园人文景观与合影点之一。",
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "tags": ["核心地标", "人文"]
+    },
+    {
+      "id": "river",
+      "name": "一河两岸",
+      "type": "scenic",
+      "positionPx": [586, 336],
+      "height": 4,
+      "sizePx": [44, 16],
+      "rotation": 0,
+      "confidence": "estimated",
+      "summary": "贯穿校区的滨水景观带，河道两岸绿化与步道串联起教学区与生活区。",
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "tags": ["核心地标", "滨水"]
+    },
+    {
+      "id": "tongxin-garden",
+      "name": "同心园",
+      "type": "scenic",
+      "positionPx": [470, 336],
+      "height": 6,
+      "sizePx": [30, 24],
+      "rotation": 0,
+      "confidence": "estimated",
+      "summary": "校园内一处以绿化为特色的园景空间，适合漫步与休憩。",
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "tags": ["核心地标", "园景"]
+    }
+  ]
+}

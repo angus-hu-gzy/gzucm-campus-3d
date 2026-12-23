@@ -1,0 +1,112 @@
+/**
+ * 地标简介卡片：名称 + 一段简介 + 来源链接。
+ */
+export function createCard() {
+  const root = document.createElement('div');
+  root.id = 'landmark-card';
+  root.innerHTML = `
+    <style>
+      #landmark-card {
+        position: fixed;
+        right: 24px;
+        bottom: 250px;
+        width: min(340px, 86vw);
+        background: #ffffff;
+        border-radius: 14px;
+        box-shadow: 0 12px 36px rgba(20, 34, 40, 0.18);
+        padding: 16px 18px 14px;
+        z-index: 20;
+        color: #1f2b33;
+        transform: translateY(8px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .2s ease, transform .2s ease;
+      }
+      #landmark-card.is-open {
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+      }
+      #landmark-card .card-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      #landmark-card .card-title h2 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: .02em;
+      }
+      #landmark-card .card-close {
+        border: none;
+        background: #eef2f4;
+        color: #4a5a63;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 1;
+      }
+      #landmark-card .card-summary {
+        font-size: 13px;
+        line-height: 1.7;
+        color: #33424c;
+        margin: 0 0 10px;
+      }
+      #landmark-card .card-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 11px;
+        color: #6b7a84;
+      }
+      #landmark-card .card-tag {
+        background: #e8f1ee;
+        color: #2f6f63;
+        border-radius: 999px;
+        padding: 2px 8px;
+      }
+      #landmark-card .card-source {
+        color: #2f6f63;
+        text-decoration: none;
+        border-bottom: 1px dotted #2f6f63;
+      }
+    </style>
+    <div class="card-title">
+      <h2></h2>
+      <button class="card-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <p class="card-summary"></p>
+    <div class="card-meta">
+      <span class="card-tags"></span>
+      <a class="card-source" target="_blank" rel="noopener">查看官网来源</a>
+    </div>
+  `;
+  document.body.appendChild(root);
+
+  const titleEl = root.querySelector('h2');
+  const summaryEl = root.querySelector('.card-summary');
+  const tagsEl = root.querySelector('.card-tags');
+  const sourceEl = root.querySelector('.card-source');
+  const closeBtn = root.querySelector('.card-close');
+
+  closeBtn.addEventListener('click', () => close());
+
+  function open(lm) {
+    titleEl.textContent = lm.name;
+    summaryEl.textContent = lm.summary || '';
+    tagsEl.textContent = (lm.tags || []).join(' · ');
+    sourceEl.href = lm.source || '#';
+    root.classList.add('is-open');
+  }
+  function close() {
+    root.classList.remove('is-open');
+  }
+
+  return { open, close, root };
+}

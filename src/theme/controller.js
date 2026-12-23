@@ -1,0 +1,61 @@
+import * as THREE from 'three';
+import { THEMES } from './themes.js';
+
+/**
+ * 主题应用：把主题配置套到场景/材质/光照上。
+ * 约定：渲染层的材质都带 userData.themeKey（如 'teaching' / 'roof' / 'base' / 'band' 等），
+ * 这里按 key 统一改颜色，所以换主题不改渲染代码。
+ */
+export function createThemeController({ scene, renderer, sun, hemi, landmarkRegistry }) {
+  let current = 'blueprint';
+
+  function apply(name) {
+    const theme = THEMES[name];
+    if (!theme) return;
+    current = name;
+
+    scene.background = new THREE.Color(theme.colors.background);
+    if (scene.fog) scene.fog.color = new THREE.Color(theme.colors.fog);
+
+    if (sun) {
+      sun.color = new THREE.Color(theme.light.sun);
+      sun.intensity = theme.light.sunIntensity;
+    }
+    if (hemi) {
+      hemi.color = new THREE.Color(theme.light.hemiSky);
+      hemi.groundColor = new THREE.Color(theme.light.hemiGround);
+      hemi.intensity = theme.light.hemiIntensity;
+    }
+    renderer.toneMappingExposure = theme.light.exposure;
+
+    // 遍历场景内所有网格，按 userData.themeKey 改色
+    scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const key = obj.userData?.themeKey;
+      if (key && theme.colors[key] != null) {
+        obj.material.color = new THREE.Color(theme.colors[key]);
+      }
+    });
+
+    // 地标标记色（统一改）
+    if (landmarkRegistry) {
+      for (const it of landmarkRegistry.items) {
+        it.marker.material.color = new THREE.Color(theme.colors.landmark);
+        it.marker.material.emissive = new THREE.Color(theme.colors.landmarkEmissive);
+        it.stem.material.color = new THREE.Color(theme.colors.landmark);
+        it.ring.material.color = new THREE.Color(theme.colors.landmark);
+      }
+    }
+    // 窗口大小变化时同步标签渲染器
+    if (landmarkRegistry?.labelRenderer) {
+      landmarkRegistry.labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    }
+  }
+
+  return {
+    apply,
+    get current() {
+      return current;
+    },
+  };
+}

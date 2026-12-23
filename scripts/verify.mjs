@@ -1,0 +1,137 @@
+// 交互冒烟测试：用 Playwright 驱动真实页面，检查关键交互。
+// 用法: node scripts/verify.mjs [baseUrl]
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import fs from 'node:fs';
+
+const require = createRequire(import.meta.url);
+const here = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/$/, '');
+const url = process.argv[2] || 'http://127.0.0.1:4173/';
+const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+
+const { chromium } = require('playwright-core');
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`);
+}
+
+const SCALE = 0.42;
+const ORIGIN = { x: 450, y: 322 };
+
+const browser = await chromium.launch({
+  executablePath: chrome,
+  args: ['--headless=new', '--disable-gpu', '--use-gl=angle', '--enable-unsafe-swiftshader'],
+});
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push('console: ' + m.text());
+});
+page.on('requestfailed', (r) => {
+  if (!r.url().includes('favicon')) errors.push('requestfailed: ' + r.url());
+});
+
+await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+await page.waitForTimeout(1500);
+
+check('初始化句柄存在', await page.evaluate(() => !!window.__GZUCM__));
+check('加载浮层已移除', await page.evaluate(() => !document.getElementById('loading-overlay')));
+check('页面无报错', errors.length === 0, errors.join(' | '));
+
+// 1. 地标列表
+const listCount = await page.locator('#landmark-list .list-item').count();
+check('地标列表 5 项', listCount === 5, `count=${listCount}`);
+
+// 2. 点击列表项 → 卡片出现
+await page.locator('#landmark-list .list-item').first().click();
+await page.waitForTimeout(300);
+check('点击列表弹出卡片', await page.evaluate(() => document.getElementById('landmark-card').classList.contains('is-open')));
+check('卡片标题正确', (await page.locator('#landmark-card h2').textContent()) === '图书馆');
+
+// 3. 切第一人称 → 相机位置变化（按 W）
+await page.locator('#topbar .tb-btn[data-mode="walk"]').click();
+await page.waitForTimeout(200);
+const before = await page.evaluate(() => window.__GZUCM__.camera.position.toArray());
+await page.keyboard.down('KeyW');
+await page.waitForTimeout(600);
+await page.keyboard.up('KeyW');
+const after = await page.evaluate(() => window.__GZUCM__.camera.position.toArray());
+const moved = Math.hypot(after[0] - before[0], after[2] - before[2]);
+check('第一人称 WASD 能移动', moved > 1, `moved=${moved.toFixed(2)}`);
+
+// 4. 碰撞：站到主楼南侧，朝北走（yaw = 0 朝 -Z）
+const collisionInfo = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const b = g.layout.buildings.find((x) => x.id === 'b-main');
+  const SCALE = 0.42, ORIGIN = { x: 450, y: 322 };
+  const cx = (b.centerPx[0] - ORIGIN.x) * SCALE;
+  const cz = (b.centerPx[1] - ORIGIN.y) * SCALE;
+  const halfD = b.sizePx[1] * 0.5 * SCALE;
+  // 放在主楼正南侧 5 单位处，朝北（-Z，yaw=0）走
+  g.modes.walk.setPosition(cx, cz + halfD + 5);
+  g.modes.walk.setOrientation(0, 0);
+  return { cx, cz, halfD };
+});
+await page.keyboard.down('KeyW');
+await page.waitForTimeout(900);
+await page.keyboard.up('KeyW');
+const posAfter = await page.evaluate(() => window.__GZUCM__.modes.walk.getPosition().toArray());
+const wallZ = collisionInfo.cz + collisionInfo.halfD;
+check(
+  '撞建筑被挡住（不穿透）',
+  posAfter[2] >= wallZ + 1.2 - 0.05,
+  `z=${posAfter[2].toFixed(2)}, wall=${wallZ.toFixed(2)}`
+);
+
+// 5. 校内边界：放到校园外往内走仍合法；从校内往外走不越过轮廓（只验证合法性函数不漏）
+// 6. 走近地标自动弹卡片
+await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const lm = g.landmarks.landmarks.find((x) => x.id === 'tongxin-garden');
+  const SCALE = 0.42, ORIGIN = { x: 450, y: 322 };
+  const x = (lm.positionPx[0] - ORIGIN.x) * SCALE;
+  const z = (lm.positionPx[1] - ORIGIN.y) * SCALE;
+  g.modes.walk.setPosition(x + 40, z);
+  g.modes.walk.setPosition(x + 8, z);
+});
+await page.waitForTimeout(400);
+const cardAfterApproach = await page.evaluate(() => ({
+  open: document.getElementById('landmark-card').classList.contains('is-open'),
+  title: document.querySelector('#landmark-card h2').textContent,
+}));
+check('走近地标自动弹卡片', cardAfterApproach.open && cardAfterApproach.title === '同心园', JSON.stringify(cardAfterApproach));
+
+// 7. 切回轨道模式：测试里直接点按钮（Pointer Lock 下用 evaluate 触发，模拟用户点按钮）
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="orbit"]').click());
+await page.waitForTimeout(100);
+check('可切回轨道模式', (await page.evaluate(() => window.__GZUCM__.modes.mode)) === 'orbit');
+
+// 8. 主题切换
+await page.locator('#topbar .tb-btn[data-theme="cartoon"]').click();
+await page.waitForTimeout(150);
+const bg = await page.evaluate(() => window.__GZUCM__.scene.background.getHexString());
+check('主题切换生效', bg === 'bde4ff', `bg=${bg}`);
+await page.locator('#topbar .tb-btn[data-theme="blueprint"]').click();
+
+// 9. 小地图可收起
+await page.locator('#minimap .mm-toggle').click();
+check('小地图可收起', await page.evaluate(() => document.getElementById('minimap').classList.contains('is-collapsed')));
+await page.locator('#minimap .mm-toggle').click();
+
+// 10. 手机视口可打开
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(400);
+check('手机视口下页面仍可渲染', await page.evaluate(() => !!document.querySelector('#app canvas') && window.innerWidth === 390));
+await page.setViewportSize({ width: 1440, height: 900 });
+
+await page.screenshot({ path: path.join(here, 'shot-verify.png') });
+await browser.close();
+
+const failed = results.filter((r) => !r.ok);
+const outDir = path.join(here, 'verify-report');
+fs.mkdirSync(outDir, { recursive: true });
+fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ url, results, errors }, null, 2));
+console.log(`\n${results.length - failed.length}/${results.length} passed`);
+process.exit(failed.length ? 1 : 0);
