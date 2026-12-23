@@ -2,7 +2,7 @@ import { createScene } from './core/scene.js';
 import { loadCampusData } from './core/loader.js';
 import { createLoading } from './ui/loading.js';
 import { buildTerrain } from './world/terrain.js';
-import { buildBuildings } from './world/buildings.js';
+import { buildBuildings, buildTracks } from './world/buildings.js';
 import { buildTrees } from './world/trees.js';
 import { createModeController } from './controls/switch.js';
 import { createLandmarkRegistry } from './landmarks/registry.js';
@@ -27,8 +27,9 @@ async function main() {
   loading.setProgress(0.9, '生成校园场地…');
   const terrain = buildTerrain(layout);
   const buildings = buildBuildings(layout);
+  const tracks = buildTracks(layout);
   const trees = buildTrees(layout);
-  scene.add(terrain, buildings, trees);
+  scene.add(terrain, buildings, tracks, trees);
 
   // 交互对象
   const card = createCard();

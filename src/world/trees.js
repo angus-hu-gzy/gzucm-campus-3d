@@ -1,30 +1,35 @@
 import * as THREE from 'three';
 import { pxToWorld, pxToUnits } from '../utils/coord.js';
 
-/** 概览级简化树木：球/锥体 + 细杆，低开销，不计入阴影贴图（可选） */
+/** 概览级简化树木：树冠用多面体，树干细杆，低开销 */
 export function buildTrees(layout) {
   const group = new THREE.Group();
   group.name = 'trees';
 
+  // 名单按图上绿化密集区手写（像素坐标）
   const data = layout.trees || [
-    { id: 't1', positionPx: [200, 180], height: 9, radius: 4.5 },
-    { id: 't2', positionPx: [230, 200], height: 8, radius: 4.0 },
-    { id: 't3', positionPx: [300, 220], height: 10, radius: 5.0 },
-    { id: 't4', positionPx: [338, 236], height: 9, radius: 4.6 },
-    { id: 't5', positionPx: [400, 220], height: 8, radius: 4.2 },
-    { id: 't6', positionPx: [478, 250], height: 7, radius: 3.8 },
-    { id: 't7', positionPx: [690, 300], height: 9, radius: 4.5 },
-    { id: 't8', positionPx: [670, 382], height: 8, radius: 4.2 },
-    { id: 't9', positionPx: [270, 480], height: 9, radius: 4.6 },
-    { id: 't10', positionPx: [470, 500], height: 10, radius: 5.0 },
-    { id: 't11', positionPx: [520, 470], height: 9, radius: 4.5 },
-    { id: 't12', positionPx: [380, 430], height: 8, radius: 4.0 },
-    { id: 't13', positionPx: [420, 400], height: 9, radius: 4.4 },
-    { id: 't14', positionPx: [620, 250], height: 10, radius: 5.2 },
-    { id: 't15', positionPx: [700, 430], height: 9, radius: 4.5 },
-    { id: 't16', positionPx: [300, 540], height: 8, radius: 4.2 },
-    { id: 't17', positionPx: [580, 420], height: 9, radius: 4.6 },
-    { id: 't18', positionPx: [560, 460], height: 8, radius: 4.0 },
+    { id: 't1', positionPx: [150, 230], height: 9, radius: 4.5 },
+    { id: 't2', positionPx: [200, 250], height: 8, radius: 4.0 },
+    { id: 't3', positionPx: [260, 280], height: 10, radius: 5.0 },
+    { id: 't4', positionPx: [320, 260], height: 9, radius: 4.6 },
+    { id: 't5', positionPx: [380, 250], height: 8, radius: 4.2 },
+    { id: 't6', positionPx: [330, 315], height: 9, radius: 4.4 },
+    { id: 't7', positionPx: [370, 330], height: 8, radius: 4.0 },
+    { id: 't8', positionPx: [450, 360], height: 8, radius: 4.2 },
+    { id: 't9', positionPx: [500, 345], height: 9, radius: 4.5 },
+    { id: 't10', positionPx: [420, 400], height: 8, radius: 4.0 },
+    { id: 't11', positionPx: [470, 420], height: 9, radius: 4.4 },
+    { id: 't12', positionPx: [560, 395], height: 8, radius: 4.0 },
+    { id: 't13', positionPx: [620, 380], height: 9, radius: 4.4 },
+    { id: 't14', positionPx: [680, 400], height: 8, radius: 4.2 },
+    { id: 't15', positionPx: [520, 210], height: 8, radius: 4.2 },
+    { id: 't16', positionPx: [540, 250], height: 8, radius: 4.0 },
+    { id: 't17', positionPx: [470, 220], height: 9, radius: 4.4 },
+    { id: 't18', positionPx: [430, 240], height: 8, radius: 4.0 },
+    { id: 't19', positionPx: [560, 200], height: 9, radius: 4.4 },
+    { id: 't20', positionPx: [600, 140], height: 8, radius: 4.0 },
+    { id: 't21', positionPx: [400, 460], height: 8, radius: 4.0 },
+    { id: 't22', positionPx: [300, 500], height: 8, radius: 4.2 },
   ];
 
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x9c7b5a, roughness: 0.9 });

@@ -3,73 +3,83 @@
     "name": "广州中医药大学 · 大学城校区",
     "source": "https://www.gzucm.edu.cn/xxgk/xxdy.htm",
     "sourceImage": "dxc-2d-map.jpg",
-    "note": "坐标按官网平面图（900×644 px）估算（overlay 人工核对），像素坐标未现场测绘；均为 estimated。",
+    "note": "坐标按官网平面图（900×644 px）人工描点（traced4.png overlay 核对），像素坐标未现场测绘；均为 estimated。图上方为北、右为东。",
     "confidence": "estimated"
   },
   "campus": {
     "outlinePx": [
-      [112, 392], [288, 302], [440, 228], [462, 96], [588, 133], [706, 214],
-      [812, 324], [330, 520], [180, 452]
+      [65, 515], [70, 555], [100, 540], [150, 515], [210, 490], [270, 465],
+      [320, 440], [360, 415], [400, 390], [430, 370], [450, 345], [465, 320],
+      [478, 290], [492, 255], [505, 220], [518, 185], [528, 150], [535, 118],
+      [545, 100], [570, 105], [610, 122], [650, 145], [690, 168], [730, 192],
+      [770, 215], [805, 240], [835, 268], [855, 295], [862, 315], [845, 332],
+      [810, 345], [770, 358], [730, 372], [690, 388], [650, 404], [610, 420],
+      [570, 436], [530, 450], [490, 465], [450, 480], [410, 495], [370, 510],
+      [330, 522], [290, 535], [250, 548], [210, 562], [170, 575], [130, 585],
+      [100, 580], [80, 560], [68, 535]
     ]
   },
   "water": [
     {
       "id": "river-main",
-      "label": "校区水系（西北—东南）",
+      "label": "一河两岸（校区中部河道）",
       "pointsPx": [
-        [470, 300], [500, 318], [530, 336], [558, 342], [586, 336],
-        [614, 344], [648, 358], [686, 372], [724, 380]
+        [330, 370], [360, 355], [390, 340], [420, 330], [450, 322],
+        [480, 318], [510, 318], [540, 325], [570, 338], [600, 352],
+        [640, 366], [680, 378], [720, 385], [760, 390]
       ],
       "widthPx": 18
-    },
-    {
-      "id": "river-west",
-      "label": "西侧支流",
-      "pointsPx": [[330, 470], [392, 472], [450, 486], [486, 480]],
-      "widthPx": 12
     }
   ],
   "paths": [
     {
-      "id": "main-axis",
-      "label": "中轴主路",
-      "pointsPx": [[260, 400], [360, 372], [470, 404], [560, 432], [650, 420]],
-      "widthPx": 12
-    },
-    {
-      "id": "north-road",
+      "id": "north-ring",
       "label": "北环路",
-      "pointsPx": [[470, 104], [560, 150], [660, 210], [760, 262]],
-      "widthPx": 8
+      "pointsPx": [[470, 105], [560, 130], [650, 160], [730, 195], [800, 235]],
+      "widthPx": 9
     },
     {
-      "id": "east-road",
+      "id": "east-ring",
       "label": "东环路",
-      "pointsPx": [[700, 230], [740, 300], [720, 380], [660, 430]],
-      "widthPx": 8
+      "pointsPx": [[700, 220], [740, 290], [740, 360], [690, 410]],
+      "widthPx": 9
+    },
+    {
+      "id": "south-ring",
+      "label": "南环路",
+      "pointsPx": [[120, 500], [250, 495], [380, 470], [500, 435], [620, 405]],
+      "widthPx": 10
     }
   ],
   "greenZones": [
     {
-      "id": "green-northwest",
-      "label": "西北绿地",
-      "pointsPx": [[300, 330], [430, 230], [470, 210], [480, 300], [400, 360]]
+      "id": "green-north",
+      "label": "北部绿地",
+      "pointsPx": [[470, 125], [520, 115], [560, 140], [545, 190], [495, 175]]
     },
     {
-      "id": "green-east",
-      "label": "东侧绿地",
-      "pointsPx": [[660, 290], [700, 290], [690, 360], [650, 360]]
+      "id": "green-center",
+      "label": "中部绿地",
+      "pointsPx": [[350, 320], [420, 290], [480, 300], [470, 345], [395, 360]]
+    },
+    {
+      "id": "green-southwest",
+      "label": "西南绿地",
+      "pointsPx": [[120, 520], [180, 505], [210, 520], [150, 545]]
     }
   ],
+  "tracks": [
+    { "id": "t-north", "label": "北运动场", "centerPx": [600, 180], "sizePx": [80, 56] },
+    { "id": "t-east", "label": "东运动场", "centerPx": [735, 258], "sizePx": [64, 100] },
+    { "id": "t-southwest", "label": "西南运动场", "centerPx": [262, 402], "sizePx": [104, 66] }
+  ],
   "buildings": [
-    { "id": "b-main", "label": "主楼群", "centerPx": [332, 352], "sizePx": [96, 66], "height": 46, "rotation": 14, "kind": "teaching" },
-    { "id": "b-west", "label": "西区楼群", "centerPx": [222, 512], "sizePx": [86, 56], "height": 34, "rotation": 14, "kind": "teaching" },
-    { "id": "b-south", "label": "南区楼群", "centerPx": [380, 510], "sizePx": [118, 76], "height": 40, "rotation": 14, "kind": "teaching" },
-    { "id": "b-north", "label": "北区楼群", "centerPx": [556, 236], "sizePx": [112, 78], "height": 44, "rotation": 20, "kind": "teaching" },
-    { "id": "b-dorms-west", "label": "西区宿舍群", "centerPx": [262, 404], "sizePx": [80, 50], "height": 28, "rotation": 14, "kind": "teaching" },
-    { "id": "b-library", "label": "图书馆", "centerPx": [522, 300], "sizePx": [84, 46], "height": 48, "rotation": 12, "kind": "library" },
-    { "id": "b-museum", "label": "广东中医药博物馆", "centerPx": [440, 296], "sizePx": [64, 44], "height": 34, "rotation": 12, "kind": "museum" },
-    { "id": "b-sport-north", "label": "北区运动场", "centerPx": [688, 300], "sizePx": [46, 82], "height": 9, "rotation": 0, "kind": "stadium" },
-    { "id": "b-sport-west", "label": "西区运动场", "centerPx": [226, 362], "sizePx": [100, 66], "height": 9, "rotation": 14, "kind": "stadium" }
+    { "id": "b-library", "label": "图书馆", "centerPx": [500, 255], "sizePx": [120, 70], "height": 46, "rotation": 15, "kind": "library" },
+    { "id": "b-museum", "label": "广东中医药博物馆", "centerPx": [440, 285], "sizePx": [90, 60], "height": 34, "rotation": 15, "kind": "museum" },
+    { "id": "b-northwest", "label": "西北教学区", "centerPx": [460, 200], "sizePx": [100, 60], "height": 42, "rotation": 25, "kind": "teaching" },
+    { "id": "b-east", "label": "东区教学群", "centerPx": [620, 250], "sizePx": [100, 70], "height": 44, "rotation": 30, "kind": "teaching" },
+    { "id": "b-southeast", "label": "东南教学群", "centerPx": [650, 330], "sizePx": [80, 56], "height": 40, "rotation": 30, "kind": "teaching" },
+    { "id": "b-west", "label": "西区楼群", "centerPx": [390, 400], "sizePx": [90, 60], "height": 38, "rotation": 20, "kind": "teaching" },
+    { "id": "b-southwest", "label": "西南楼群", "centerPx": [260, 470], "sizePx": [100, 56], "height": 36, "rotation": 20, "kind": "teaching" }
   ]
 }

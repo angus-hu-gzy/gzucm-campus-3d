@@ -108,6 +108,17 @@ export function createMinimap(layout, landmarks, { onPick } = {}) {
       ctx.stroke();
     }
 
+    // 运动场
+    for (const t of layout.tracks || []) {
+      const [cx, cy] = toCanvas(t.centerPx);
+      const w = (t.sizePx[0] / MAP.width) * W;
+      const h = (t.sizePx[1] / MAP.height) * H;
+      ctx.fillStyle = '#d9694f';
+      ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+      ctx.fillStyle = '#6f9b62';
+      ctx.fillRect(cx - w * 0.36, cy - h * 0.34, w * 0.72, h * 0.68);
+    }
+
     // 建筑
     for (const b of layout.buildings || []) {
       const [cx, cy] = toCanvas(b.centerPx);

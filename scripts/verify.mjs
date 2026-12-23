@@ -61,15 +61,15 @@ const after = await page.evaluate(() => window.__GZUCM__.camera.position.toArray
 const moved = Math.hypot(after[0] - before[0], after[2] - before[2]);
 check('第一人称 WASD 能移动', moved > 1, `moved=${moved.toFixed(2)}`);
 
-// 4. 碰撞：站到主楼南侧，朝北走（yaw = 0 朝 -Z）
+// 4. 碰撞：站到图书馆南侧，朝北走（yaw = 0 朝 -Z）
 const collisionInfo = await page.evaluate(() => {
   const g = window.__GZUCM__;
-  const b = g.layout.buildings.find((x) => x.id === 'b-main');
+  const b = g.layout.buildings.find((x) => x.id === 'b-library');
   const SCALE = 0.42, ORIGIN = { x: 450, y: 322 };
   const cx = (b.centerPx[0] - ORIGIN.x) * SCALE;
   const cz = (b.centerPx[1] - ORIGIN.y) * SCALE;
   const halfD = b.sizePx[1] * 0.5 * SCALE;
-  // 放在主楼正南侧 5 单位处，朝北（-Z，yaw=0）走
+  // 放在图书馆正南侧 5 单位处，朝北（-Z，yaw=0）走
   g.modes.walk.setPosition(cx, cz + halfD + 5);
   g.modes.walk.setOrientation(0, 0);
   return { cx, cz, halfD };

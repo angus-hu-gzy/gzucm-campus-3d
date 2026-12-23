@@ -76,3 +76,44 @@ export function buildBuildings(layout) {
   }
   return group;
 }
+
+/** 运动场：红色跑道环 + 绿色场地 + 白线 */
+export function buildTracks(layout) {
+  const group = new THREE.Group();
+  group.name = 'tracks';
+
+  for (const t of layout.tracks || []) {
+    const [x, z] = pxToWorld(t.centerPx[0], t.centerPx[1]);
+    const w = pxToUnits(t.sizePx[0]);
+    const d = pxToUnits(t.sizePx[1]);
+
+    // 红色跑道外环
+    const track = new THREE.Mesh(
+      new THREE.BoxGeometry(w, 1.2, d),
+      new THREE.MeshStandardMaterial({ color: 0xd9694f, roughness: 0.9 })
+    );
+    track.position.set(x, 0.6, z);
+    track.receiveShadow = true;
+    track.userData.themeKey = 'track';
+    group.add(track);
+
+    // 绿色内场
+    const inner = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.72, 0.4, d * 0.68),
+      new THREE.MeshStandardMaterial({ color: 0x6f9b62, roughness: 0.95 })
+    );
+    inner.position.set(x, 1.3, z);
+    inner.userData.themeKey = 'green';
+    group.add(inner);
+
+    // 白色中线
+    const line = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.98, 0.1, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
+    );
+    line.position.set(x, 1.55, z);
+    group.add(line);
+  }
+
+  return group;
+}
