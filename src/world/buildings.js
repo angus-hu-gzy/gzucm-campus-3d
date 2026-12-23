@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pxToWorld, pxToUnits } from '../utils/coord.js';
 
+/** 低多边形白模风格建筑体块（保留给普通教学/用房楼群）。所有网格带 userData.themeKey 以支持三主题换色。 */
 const KIND_KEYS = {
   teaching: 'teaching',
   library: 'library',
@@ -9,56 +10,213 @@ const KIND_KEYS = {
   scenic: 'scenic',
 };
 
-/** 概览级建筑体块：主盒 + 屋顶压条 + 基座 + 楼层窗带；材质带 themeKey 以便主题换色 */
+function mat(themeKey, color, opts = {}) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: opts.roughness ?? 0.85, metalness: opts.metalness ?? 0 });
+  m.userData.themeKey = themeKey;
+  return m;
+}
+function mesh(geo, material, { x = 0, y = 0, z = 0, themeKey, cast = true, receive = false } = {}) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  if (cast) m.castShadow = true;
+  if (receive) m.receiveShadow = true;
+  if (themeKey) m.userData.themeKey = themeKey;
+  return m;
+}
+
+/** 概览级建筑体块：主盒 + 屋顶压条 + 基座 + 楼层窗带 */
 function makeBlock({ width, depth, height, kind }) {
   const g = new THREE.Group();
   const kindKey = KIND_KEYS[kind] || 'default';
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(width, height, depth),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0 })
-  );
-  body.position.y = height / 2;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  body.userData.themeKey = kindKey;
+  const body = mesh(new THREE.BoxGeometry(width, height, depth), mat(kindKey, 0xffffff), { y: height / 2, themeKey: kindKey, receive: true });
   g.add(body);
 
   const capH = Math.max(1.2, height * 0.05);
-  const cap = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.97, capH, depth * 0.97),
-    new THREE.MeshStandardMaterial({ color: 0xb9b2a4, roughness: 0.9 })
-  );
-  cap.position.y = height + capH / 2;
-  cap.castShadow = true;
-  cap.userData.themeKey = 'roof';
-  g.add(cap);
+  g.add(mesh(new THREE.BoxGeometry(width * 0.97, capH, depth * 0.97), mat('roof', 0xb9b2a4, { roughness: 0.9 }), { y: height + capH / 2, themeKey: 'roof' }));
 
-  const base = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 1.04, 2.5, depth * 1.04),
-    new THREE.MeshStandardMaterial({ color: 0xc9c3b6, roughness: 0.95 })
-  );
-  base.position.y = 1.25;
-  base.receiveShadow = true;
-  base.userData.themeKey = 'base';
-  g.add(base);
+  g.add(mesh(new THREE.BoxGeometry(width * 1.04, 2.5, depth * 1.04), mat('base', 0xc9c3b6, { roughness: 0.95 }), { y: 1.25, themeKey: 'base', receive: true }));
 
-  const floors = Math.max(1, Math.floor(height / 14));
+  const floors = Math.max(1, Math.floor(height / 12));
   if (floors >= 2) {
-    const bandMat = new THREE.MeshStandardMaterial({ color: 0x9aa7ae, roughness: 0.6, metalness: 0.1 });
     for (let i = 1; i < floors; i++) {
       const y = (height / floors) * i;
-      const band = new THREE.Mesh(
-        new THREE.BoxGeometry(width * 1.005, Math.max(1.4, height * 0.045), depth * 1.005),
-        bandMat.clone()
-      );
-      band.position.y = y;
-      band.userData.themeKey = 'band';
-      g.add(band);
+      g.add(mesh(new THREE.BoxGeometry(width * 1.005, Math.max(1.2, height * 0.045), depth * 1.005), mat('band', 0x9aa7ae, { roughness: 0.6, metalness: 0.1 }), { y, themeKey: 'band', cast: false }));
     }
   }
   return g;
 }
 
+/** 图书馆：横向多段楼群 + 中部青绿玻璃幕墙大厅 + 白色钢格栅屋顶 + 入口台阶/广场 */
+function makeLibrary({ width, depth, height }) {
+  const g = new THREE.Group();
+  const glass = mat('glass', 0x2fa89a, { roughness: 0.35, metalness: 0.2 });
+  const white = mat('library', 0xf6f2e8, { roughness: 0.8 });
+  const roofMat = mat('roof', 0xb9b2a4, { roughness: 0.9 });
+  const teal = mat('glassFrame', 0x1f7f78, { roughness: 0.5 });
+  const stepMat = mat('base', 0xc9c3b6, { roughness: 0.95 });
+  const frameMat = mat('steel', 0xdde5e2, { roughness: 0.5, metalness: 0.3 });
+
+  // 基座
+  g.add(mesh(new THREE.BoxGeometry(width * 1.06, 2.2, depth * 1.06), stepMat, { y: 1.1, themeKey: 'base', receive: true }));
+
+  const wingW = width * 0.27;
+  const wingH = height * 0.62;
+  const wingD = depth * 0.92;
+  // 两侧翼楼
+  for (const sx of [-1, 1]) {
+    const x = sx * width * 0.33;
+    g.add(mesh(new THREE.BoxGeometry(wingW, wingH, wingD), white, { x, y: wingH / 2 + 2.2, themeKey: 'library', receive: true }));
+    // 竖向青绿窗带
+    const nWin = 5;
+    for (let i = 0; i < nWin; i++) {
+      const wx = x + ((i + 0.5) / nWin - 0.5) * wingW * 0.86;
+      g.add(mesh(new THREE.BoxGeometry(wingW * 0.06, wingH * 0.8, 0.4), glass, { x: wx, y: wingH / 2 + 2.2, z: depth * 0.47, themeKey: 'glass', cast: false }));
+      g.add(mesh(new THREE.BoxGeometry(wingW * 0.06, wingH * 0.8, 0.4), glass, { x: wx, y: wingH / 2 + 2.2, z: -depth * 0.47, themeKey: 'glass', cast: false }));
+    }
+    // 屋顶压条
+    g.add(mesh(new THREE.BoxGeometry(wingW * 1.04, 1.2, wingD * 1.02), roofMat, { x, y: wingH + 2.8, themeKey: 'roof' }));
+    // 顶部钢格栅架
+    const frameY = wingH + 2.4 + 4;
+    for (let k = 0; k < 2; k++) {
+      g.add(mesh(new THREE.BoxGeometry(wingW * 0.96, 0.5, 0.5), frameMat, { x, y: frameY, z: (k - 0.5) * wingD * 0.8, themeKey: 'steel', cast: false }));
+    }
+    for (const k of [-1, 1]) {
+      g.add(mesh(new THREE.BoxGeometry(0.5, 4, 0.5), frameMat, { x: x + k * wingW * 0.42, y: frameY - 1.5, z: 0, themeKey: 'steel', cast: false }));
+    }
+  }
+
+  // 中部大厅（青绿玻璃幕墙）
+  const hallW = width * 0.3;
+  const hallH = height;
+  const hallD = depth * 0.8;
+  g.add(mesh(new THREE.BoxGeometry(hallW, hallH, hallD), glass, { y: hallH / 2 + 2.2, themeKey: 'glass', receive: true }));
+  // 大厅正面上沿的横梁/檐口
+  g.add(mesh(new THREE.BoxGeometry(hallW * 1.04, 2.0, hallD * 1.04), white, { y: hallH + 1.4, themeKey: 'library' }));
+  // 大厅玻璃幕墙竖框
+  g.add(mesh(new THREE.BoxGeometry(hallW * 0.32, 1.4, 1.0), teal, { y: hallH * 0.58, z: hallD / 2 + 0.2, themeKey: 'glassFrame', cast: false }));
+  // 大厅入口
+  g.add(mesh(new THREE.BoxGeometry(hallW * 0.36, hallH * 0.42, 1.0), mat('glassFrame', 0x1f7f78, { roughness: 0.4 }), { y: hallH * 0.22 + 2.2, z: hallD / 2 + 0.3, themeKey: 'glassFrame', cast: false }));
+  // 大厅顶部钢格栅屋顶（横向桁架）
+  for (let i = 0; i < 5; i++) {
+    const z = ((i / 4) - 0.5) * hallD * 0.95;
+    g.add(mesh(new THREE.BoxGeometry(hallW * 1.12, 0.45, 0.45), frameMat, { y: hallH + 6.2, z, themeKey: 'steel', cast: false }));
+  }
+  for (const k of [-1, 1]) {
+    g.add(mesh(new THREE.BoxGeometry(0.45, 4.4, hallD * 0.95), frameMat, { x: k * hallW * 0.5, y: hallH + 4.0, themeKey: 'steel', cast: false }));
+  }
+  // 入口前台阶 + 广场
+  g.add(mesh(new THREE.BoxGeometry(hallW * 1.6, 1.6, 6), stepMat, { y: 0.8, z: hallD / 2 + 4, themeKey: 'base', receive: true }));
+  g.add(mesh(new THREE.BoxGeometry(width * 1.25, 0.5, 10), mat('plaza', 0xdfe3e1, { roughness: 0.95 }), { y: 0.25, z: depth * 0.5 + 8, themeKey: 'plaza', receive: true }));
+  return g;
+}
+
+/** 广东中医药博物馆：中高侧矮 + 正面青绿玻璃幕墙 + 白色十字构架 + 入口雨棚 + 宽台阶 */
+function makeMuseum({ width, depth, height }) {
+  const g = new THREE.Group();
+  const white = mat('museum', 0xf0ebe0, { roughness: 0.82 });
+  const glass = mat('glass', 0x2fa89a, { roughness: 0.35, metalness: 0.2 });
+  const teal = mat('glassFrame', 0x1f7f78, { roughness: 0.5 });
+  const stepMat = mat('base', 0xc9c3b6, { roughness: 0.95 });
+  const roofMat = mat('roof', 0xb9b2a4, { roughness: 0.9 });
+  const frameMat = mat('steel', 0xdde5e2, { roughness: 0.5, metalness: 0.3 });
+
+  g.add(mesh(new THREE.BoxGeometry(width * 1.08, 2.2, depth * 1.08), stepMat, { y: 1.1, themeKey: 'base', receive: true }));
+
+  const towerW = width * 0.42;
+  const towerD = depth * 0.92;
+  // 中央塔楼
+  g.add(mesh(new THREE.BoxGeometry(towerW, height, towerD), white, { y: height / 2 + 2.2, themeKey: 'museum', receive: true }));
+  // 正面玻璃幕墙
+  g.add(mesh(new THREE.BoxGeometry(towerW * 0.8, height * 0.7, 0.8), glass, { y: height * 0.45 + 2.2, z: towerD / 2 + 0.2, themeKey: 'glass', cast: false }));
+  // 塔顶挑檐
+  g.add(mesh(new THREE.BoxGeometry(towerW * 1.08, 2.4, towerD * 1.05), white, { y: height + 2.6, themeKey: 'museum' }));
+
+  // 白色“十字”构架
+  const crossY = height * 0.62 + 2.2;
+  g.add(mesh(new THREE.BoxGeometry(towerW * 0.9, height * 0.07, 1.0), frameMat, { y: crossY, z: towerD / 2 + 0.9, themeKey: 'steel' }));
+  g.add(mesh(new THREE.BoxGeometry(towerW * 0.1, height * 0.45, 1.0), frameMat, { x: -towerW * 0.14, y: crossY - height * 0.05, z: towerD / 2 + 0.9, themeKey: 'steel' }));
+  g.add(mesh(new THREE.BoxGeometry(towerW * 0.1, height * 0.45, 1.0), frameMat, { x: towerW * 0.14, y: crossY - height * 0.05, z: towerD / 2 + 0.9, themeKey: 'steel' }));
+  // 十字上方四根立柱
+  for (const k of [-1, 1]) {
+    g.add(mesh(new THREE.BoxGeometry(towerW * 0.08, height * 0.22, 1.0), frameMat, { x: k * towerW * 0.16, y: height * 0.78 + 2.2, z: towerD / 2 + 0.9, themeKey: 'steel' }));
+  }
+  // 塔顶方点装饰
+  for (let i = 0; i < 4; i++) {
+    g.add(mesh(new THREE.BoxGeometry(2.2, 2.2, 0.8), mat('glassFrame', 0x1f7f78), { x: (i - 1.5) * towerW * 0.2, y: height * 0.9 + 2.2, z: towerD / 2 + 0.5, themeKey: 'glassFrame', cast: false }));
+  }
+
+  // 两侧低翼
+  const wingW = width * 0.29;
+  const wingH = height * 0.56;
+  const wingD = depth * 0.86;
+  for (const sx of [-1, 1]) {
+    const x = sx * width * 0.35;
+    g.add(mesh(new THREE.BoxGeometry(wingW, wingH, wingD), white, { x, y: wingH / 2 + 2.2, themeKey: 'museum', receive: true }));
+    g.add(mesh(new THREE.BoxGeometry(wingW * 1.03, 1.6, wingD * 1.03), roofMat, { x, y: wingH + 2.6, themeKey: 'roof' }));
+    for (let i = 0; i < 3; i++) {
+      for (const side of [-1, 1]) {
+        const z = side * wingD * 0.3;
+        g.add(mesh(new THREE.BoxGeometry(wingW * 0.8, 2.4, 0.6), glass, { x, y: wingH * (0.32 + i * 0.22) + 2.2, z, themeKey: 'glass', cast: false }));
+      }
+    }
+  }
+
+  // 入口雨棚 + 宽台阶
+  g.add(mesh(new THREE.BoxGeometry(towerW * 0.9, 0.6, 5), frameMat, { y: height * 0.28, z: towerD / 2 + 3.4, themeKey: 'steel' }));
+  g.add(mesh(new THREE.BoxGeometry(width * 1.5, 1.4, 5), stepMat, { y: 0.7, z: depth * 0.5 + 3.5, themeKey: 'base', receive: true }));
+  // 入口玻璃门
+  g.add(mesh(new THREE.BoxGeometry(towerW * 0.6, height * 0.3, 0.8), teal, { y: height * 0.15 + 2.2, z: towerD / 2 + 0.4, themeKey: 'glassFrame', cast: false }));
+  return g;
+}
+
+/** 校训石：大块景观石 + 底座花坛 */
+function makeMottoStone({ width }) {
+  const g = new THREE.Group();
+  const rock = mesh(new THREE.IcosahedronGeometry(width * 0.55, 0), mat('rock', 0xc9c3b6, { roughness: 1 }), { y: width * 0.55, themeKey: 'rock' });
+  rock.scale.set(1, 0.85, 0.7);
+  rock.rotation.set(0.1, 0.4, 0.05);
+  g.add(rock);
+  g.add(mesh(new THREE.CylinderGeometry(width * 0.8, width * 0.9, 1.2, 12), mat('base', 0xc9c3b6, { roughness: 0.95 }), { y: 0.6, themeKey: 'base' }));
+  // 校训红花带
+  g.add(mesh(new THREE.TorusGeometry(width * 0.95, 0.6, 6, 16), mat('flowerRed', 0xd9694f, { roughness: 0.8 }), { y: 1.4, themeKey: 'flowerRed', cast: false }));
+  g.children[g.children.length - 1].rotation.x = Math.PI / 2;
+  return g;
+}
+
+/** 一河两岸：蓝色水带 + 白色石栏杆 + 岸边步道 + 两侧绿化 */
+function makeRiver({ width }) {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(width, 0.8, 10), mat('water', 0x7faec6, { roughness: 0.3, metalness: 0.1 }), { y: 0.4, themeKey: 'water', cast: false, receive: true }));
+  for (const sx of [-1, 1]) {
+    g.add(mesh(new THREE.BoxGeometry(width * 1.02, 1.4, 1.6), mat('railing', 0xffffff, { roughness: 0.7 }), { y: 1.4, z: sx * 5.8, themeKey: 'railing' }));
+  }
+  return g;
+}
+
+/** 同心园：绿地 + 米色园路 + 木廊架 + 大树 */
+function makeTongxin({ width }) {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(width * 1.4, 0.5, width * 1.1), mat('green', 0xaecba8, { roughness: 0.95 }), { y: 0.25, themeKey: 'green', receive: true }));
+  // 园路
+  g.add(mesh(new THREE.BoxGeometry(width * 1.4, 0.15, 2.4), mat('path', 0xf7f3ea, { roughness: 0.95 }), { y: 0.55, z: 2, themeKey: 'path', receive: true }));
+  // 廊架
+  const wood = mat('wood', 0x9c7b5a, { roughness: 0.9 });
+  const perg = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    for (const k of [-1, 1]) {
+      perg.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 5, 6), wood, { x: (i - 1.5) * 3, y: 2.9, z: k * 2, themeKey: 'wood' }));
+    }
+    perg.add(mesh(new THREE.BoxGeometry(0.4, 0.3, 4.8), wood, { x: (i - 1.5) * 3, y: 5.5, z: 0, themeKey: 'wood' }));
+  }
+  perg.position.set(0, 0, -width * 0.3);
+  g.add(perg);
+  // 树
+  g.add(mesh(new THREE.CylinderGeometry(0.4, 0.5, 4, 6), wood, { x: -width * 0.45, y: 2.4, z: -width * 0.25, themeKey: 'wood' }));
+  g.add(mesh(new THREE.IcosahedronGeometry(3.6, 0), mat('green', 0x7eaa6b, { roughness: 0.85 }), { x: -width * 0.45, y: 7, z: -width * 0.25, themeKey: 'green' }));
+  return g;
+}
+
+/** 根据 layout 生成所有建筑：核心地标用专用造型，其余用体块 */
 export function buildBuildings(layout) {
   const group = new THREE.Group();
   group.name = 'buildings';
@@ -67,7 +225,10 @@ export function buildBuildings(layout) {
     const width = pxToUnits(b.sizePx[0]);
     const depth = pxToUnits(b.sizePx[1]);
     const height = b.height ?? 40;
-    const block = makeBlock({ width, depth, height, kind: b.kind });
+    let block;
+    if (b.kind === 'library') block = makeLibrary({ width, depth, height });
+    else if (b.kind === 'museum') block = makeMuseum({ width, depth, height });
+    else block = makeBlock({ width, depth, height, kind: b.kind });
     block.position.set(x, 0, z);
     block.rotation.y = (-(b.rotation ?? 0) * Math.PI) / 180;
     block.name = b.id;
@@ -77,43 +238,51 @@ export function buildBuildings(layout) {
   return group;
 }
 
-/** 运动场：红色跑道环 + 绿色场地 + 白线 */
+/** 5 个核心地标的景点造型（在建筑群之外的地标标识处使用） */
+export function buildLandmarkModels(landmarks) {
+  const group = new THREE.Group();
+  group.name = 'landmark-models';
+  const make = {
+    'motto-stone': (lm) => makeMottoStone({ width: pxToUnits(lm.sizePx[0]) }),
+    river: (lm) => makeRiver({ width: pxToUnits(lm.sizePx[0]) }),
+    'tongxin-garden': (lm) => makeTongxin({ width: pxToUnits(lm.sizePx[0]) }),
+  };
+  for (const lm of landmarks.landmarks || []) {
+    const fn = make[lm.id];
+    if (!fn) continue;
+    const [x, z] = pxToWorld(lm.positionPx[0], lm.positionPx[1]);
+    const g = fn(lm);
+    g.position.set(x, 0, z);
+    g.rotation.y = (-(lm.rotation ?? 0) * Math.PI) / 180;
+    g.userData = { kind: 'landmark-model', id: lm.id };
+    group.add(g);
+  }
+  return group;
+}
+
+/** 计算建筑/地标在场景中的包围盒（供碰撞与飞行落点用） */
+export function computeBounds(obj) {
+  const box = new THREE.Box3().setFromObject(obj);
+  if (box.isEmpty()) return null;
+  return { min: box.min.toArray(), max: box.max.toArray(), center: box.getCenter(new THREE.Vector3()).toArray(), size: box.getSize(new THREE.Vector3()).toArray() };
+}
+
+/** 运动场：红色跑道环 + 绿色内场 + 白线 */
 export function buildTracks(layout) {
   const group = new THREE.Group();
   group.name = 'tracks';
-
   for (const t of layout.tracks || []) {
     const [x, z] = pxToWorld(t.centerPx[0], t.centerPx[1]);
     const w = pxToUnits(t.sizePx[0]);
     const d = pxToUnits(t.sizePx[1]);
 
-    // 红色跑道外环
-    const track = new THREE.Mesh(
-      new THREE.BoxGeometry(w, 1.2, d),
-      new THREE.MeshStandardMaterial({ color: 0xd9694f, roughness: 0.9 })
-    );
-    track.position.set(x, 0.6, z);
-    track.receiveShadow = true;
-    track.userData.themeKey = 'track';
+    const track = mesh(new THREE.BoxGeometry(w, 1.2, d), mat('track', 0xd9694f, { roughness: 0.9 }), { x, y: 0.6, z, themeKey: 'track', receive: true });
     group.add(track);
 
-    // 绿色内场
-    const inner = new THREE.Mesh(
-      new THREE.BoxGeometry(w * 0.72, 0.4, d * 0.68),
-      new THREE.MeshStandardMaterial({ color: 0x6f9b62, roughness: 0.95 })
-    );
-    inner.position.set(x, 1.3, z);
-    inner.userData.themeKey = 'green';
+    const inner = mesh(new THREE.BoxGeometry(w * 0.72, 0.4, d * 0.68), mat('green', 0x6f9b62, { roughness: 0.95 }), { x, y: 1.3, z, themeKey: 'green', receive: true });
     group.add(inner);
 
-    // 白色中线
-    const line = new THREE.Mesh(
-      new THREE.BoxGeometry(w * 0.98, 0.1, 0.5),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
-    );
-    line.position.set(x, 1.55, z);
-    group.add(line);
+    group.add(mesh(new THREE.BoxGeometry(w * 0.98, 0.1, 0.5), mat('stripe', 0xffffff, { roughness: 0.8 }), { x, y: 1.55, z, themeKey: 'stripe', cast: false }));
   }
-
   return group;
 }

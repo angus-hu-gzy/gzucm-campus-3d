@@ -61,28 +61,31 @@ const after = await page.evaluate(() => window.__GZUCM__.camera.position.toArray
 const moved = Math.hypot(after[0] - before[0], after[2] - before[2]);
 check('第一人称 WASD 能移动', moved > 1, `moved=${moved.toFixed(2)}`);
 
-// 4. 碰撞：站到图书馆南侧，朝北走（yaw = 0 朝 -Z）
+// 4. 碰撞：站到图书馆南侧，朝北走（yaw = 0 朝 -Z）；用造型 AABB 的南墙作为落点基准
 const collisionInfo = await page.evaluate(() => {
   const g = window.__GZUCM__;
   const b = g.layout.buildings.find((x) => x.id === 'b-library');
-  const SCALE = 0.42, ORIGIN = { x: 450, y: 322 };
+  const SCALE = 1.099, ORIGIN = { x: 512, y: 360 };
   const cx = (b.centerPx[0] - ORIGIN.x) * SCALE;
   const cz = (b.centerPx[1] - ORIGIN.y) * SCALE;
   const halfD = b.sizePx[1] * 0.5 * SCALE;
-  // 放在图书馆正南侧 5 单位处，朝北（-Z，yaw=0）走
-  g.modes.walk.setPosition(cx, cz + halfD + 5);
+  const bnd = g.bounds['b-library'];
+  const aabbMaxZ = bnd ? bnd.max[2] : cz + halfD;
+  g.modes.walk.setPosition(cx, aabbMaxZ + 6);
   g.modes.walk.setOrientation(0, 0);
-  return { cx, cz, halfD };
+  return { cx, cz, halfD, aabbMaxZ };
 });
 await page.keyboard.down('KeyW');
 await page.waitForTimeout(900);
 await page.keyboard.up('KeyW');
 const posAfter = await page.evaluate(() => window.__GZUCM__.modes.walk.getPosition().toArray());
-const wallZ = collisionInfo.cz + collisionInfo.halfD;
+const wallZ = collisionInfo.cz + collisionInfo.halfD; // 名义外墙
+const libBounds = await page.evaluate(() => window.__GZUCM__.bounds['b-library']);
+const colZ = libBounds && libBounds.max ? libBounds.max[2] : wallZ; // 实际（旋转后 AABB）墙面
 check(
   '撞建筑被挡住（不穿透）',
-  posAfter[2] >= wallZ + 1.2 - 0.05,
-  `z=${posAfter[2].toFixed(2)}, wall=${wallZ.toFixed(2)}`
+  posAfter[2] >= colZ + 1.2 - 0.05,
+  `z=${posAfter[2].toFixed(2)}, 造型AABB墙=${colZ.toFixed(2)}, 名义墙=${wallZ.toFixed(2)}`
 );
 
 // 5. 校内边界：放到校园外往内走仍合法；从校内往外走不越过轮廓（只验证合法性函数不漏）
@@ -90,7 +93,7 @@ check(
 await page.evaluate(() => {
   const g = window.__GZUCM__;
   const lm = g.landmarks.landmarks.find((x) => x.id === 'tongxin-garden');
-  const SCALE = 0.42, ORIGIN = { x: 450, y: 322 };
+  const SCALE = 1.099, ORIGIN = { x: 512, y: 360 };
   const x = (lm.positionPx[0] - ORIGIN.x) * SCALE;
   const z = (lm.positionPx[1] - ORIGIN.y) * SCALE;
   g.modes.walk.setPosition(x + 40, z);

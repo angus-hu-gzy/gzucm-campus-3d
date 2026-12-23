@@ -2,7 +2,7 @@ import { createScene } from './core/scene.js';
 import { loadCampusData } from './core/loader.js';
 import { createLoading } from './ui/loading.js';
 import { buildTerrain } from './world/terrain.js';
-import { buildBuildings, buildTracks } from './world/buildings.js';
+import { buildBuildings, buildTracks, buildLandmarkModels, computeBounds } from './world/buildings.js';
 import { buildTrees } from './world/trees.js';
 import { createModeController } from './controls/switch.js';
 import { createLandmarkRegistry } from './landmarks/registry.js';
@@ -29,11 +29,28 @@ async function main() {
   const buildings = buildBuildings(layout);
   const tracks = buildTracks(layout);
   const trees = buildTrees(layout);
-  scene.add(terrain, buildings, tracks, trees);
+  const landmarkModels = buildLandmarkModels(landmarks);
+  scene.add(terrain, buildings, tracks, trees, landmarkModels);
 
-  // 交互对象
+  // 采集建筑/地标造型的包围盒，修正碰撞体与飞行落点
+  const bounds = {};
+  buildings.updateMatrixWorld(true);
+  buildings.children.forEach((b) => {
+    const bd = computeBounds(b);
+    if (bd) bounds[b.name] = bd;
+  });
+  landmarkModels.children.forEach((lm) => {
+    const bd = computeBounds(lm);
+    if (bd) bounds[lm.userData.id] = bd;
+  });
+
   const card = createCard();
-  const modes = createModeController({ camera, domElement: renderer.domElement, layout, landmarks });
+  const modes = createModeController({ camera, domElement: renderer.domElement, layout, landmarks, bounds });
+
+  const fly = (lm) => {
+    const b = bounds[lm.id] || bounds[`b-${lm.id}`] || null;
+    flyToLandmark(camera, modes.orbit, lm, { bounds: b });
+  };
 
   const registry = createLandmarkRegistry({
     scene,
@@ -44,13 +61,9 @@ async function main() {
       card.open(lm);
       list.setActive(lm.id);
       registry.highlight(lm.id);
-      // 轨道模式下飞到地标
-      if (modes.mode === 'orbit') {
-        flyToLandmark(camera, modes.orbit, lm, { distance: 95 });
-      }
+      if (modes.mode === 'orbit') fly(lm);
     },
     onApproach: (lm) => {
-      // 第一人称走近自动弹出
       card.open(lm);
       list.setActive(lm.id);
       registry.highlight(lm.id);
@@ -63,7 +76,7 @@ async function main() {
       list.setActive(lm.id);
       registry.highlight(lm.id);
       if (modes.mode === 'walk') modes.setMode('orbit');
-      flyToLandmark(camera, modes.orbit, lm, { distance: 95 });
+      fly(lm);
     },
   });
 
@@ -74,7 +87,7 @@ async function main() {
         list.setActive(lm.id);
         registry.highlight(lm.id);
         if (modes.mode === 'walk') modes.setMode('orbit');
-        flyToLandmark(camera, modes.orbit, lm, { distance: 95 });
+        fly(lm);
       }
     },
   });
@@ -97,7 +110,6 @@ async function main() {
   const themes = createThemeController({ scene, renderer, sun, hemi, landmarkRegistry: registry });
   themes.apply('blueprint');
 
-  // 动画循环
   let last = performance.now();
   let frame = 0;
   function animate(now) {
@@ -115,7 +127,7 @@ async function main() {
   }
   requestAnimationFrame(animate);
 
-  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card };
+  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds };
 }
 
 main().catch((err) => {

@@ -5,3 +5,9 @@ dist/
 .DS_Store
 verify-report/
 shot-verify.png
+_*.html
+_*.json
+orbit-grid.png
+ortho-grid.png
+ortho-marks.png
+ortho-verify.png
