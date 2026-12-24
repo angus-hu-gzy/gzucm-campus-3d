@@ -29,7 +29,12 @@ export function flyToLandmark(camera, orbitControls, lm, { distance = null, pola
     finalDistance = distance ?? Math.max(span * 1.35, 14);
   }
 
-  orbitControls.setView({ targetPosition: target, distance: finalDistance, azimuth: Math.PI * 0.22, polar }, false);
+  // 取景方位：优先地标自带 cameraView（避免默认方位被邻近楼体遮挡），否则用默认东南侧
+  const view = lm.cameraView || {};
+  const azimuth = view.azimuth ?? Math.PI * 0.22;
+  const finalPolar = view.polar ?? polar;
+  if (view.distance != null) finalDistance = view.distance;
+  orbitControls.setView({ targetPosition: target, distance: finalDistance, azimuth, polar: finalPolar }, false);
 
   return new Promise((resolve) => {
     const started = performance.now();

@@ -201,6 +201,39 @@ check('移开后恢复', hoverCleared.cleared, JSON.stringify(hoverCleared));
 
 // 7d. 5 个地标逐项：点击列表 → 卡片标题正确 + 相机飞行到位 + 悬浮标签存在；
 //     estimated 地标卡片显示待核对提示，ortho-osm 显示正射图校准。
+//     另检查飞行后相机→地标连线不被其他建筑遮挡（线段-AABB slab 相交，跳过地标自身）。
+await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  // 线段 vs AABB（slab 法），跳过地标自身建筑
+  g.__checkLineOfSight = (camPos, target, selfId) => {
+    const selfKeys = new Set([selfId, `b-${selfId}`]);
+    const dir = [target.x - camPos.x, target.y - camPos.y, target.z - camPos.z];
+    const len = Math.hypot(...dir);
+    const d = dir.map((v) => v / len);
+    for (const [id, bd] of Object.entries(g.bounds)) {
+      if (selfKeys.has(id)) continue;
+      if (!bd.min || bd.max[1] < 4) continue; // 只考虑建筑体（跳过贴地景观）
+      if (!id.startsWith('b-')) continue;
+      let tmin = 0, tmax = len - 2; // 终点前 2m 容差
+      let hit = true;
+      for (let a = 0; a < 3; a++) {
+        const o = [camPos.x, camPos.y, camPos.z][a];
+        if (Math.abs(d[a]) < 1e-9) {
+          if (o < bd.min[a] || o > bd.max[a]) { hit = false; break; }
+        } else {
+          let t1 = (bd.min[a] - o) / d[a];
+          let t2 = (bd.max[a] - o) / d[a];
+          if (t1 > t2) [t1, t2] = [t2, t1];
+          tmin = Math.max(tmin, t1);
+          tmax = Math.min(tmax, t2);
+          if (tmin > tmax) { hit = false; break; }
+        }
+      }
+      if (hit) return id;
+    }
+    return null;
+  };
+});
 const lmExpect = [
   { id: 'library', name: '图书馆', conf: '正射图校准' },
   { id: 'museum', name: '广东中医药博物馆', conf: '正射图校准' },
@@ -217,6 +250,13 @@ for (let k = 0; k < lmExpect.length; k++) {
     const it = g.registry.getItem(id);
     const labelEl = it?.el;
     const camDist = Math.hypot(g.camera.position.x - it.position.x, g.camera.position.z - it.position.z);
+    // 视线遮挡检查：相机 → 地标造型中心连线不穿过其他建筑（线段-AABB）
+    let blockedBy = null;
+    const bd = g.bounds[id] || g.bounds[`b-${id}`];
+    if (bd) {
+      const target = g.camera.position.clone().set((bd.min[0] + bd.max[0]) / 2, (bd.min[1] + bd.max[1]) / 2, (bd.min[2] + bd.max[2]) / 2);
+      blockedBy = g.__checkLineOfSight(g.camera.position, target, id);
+    }
     return {
       cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
       cardTitle: document.querySelector('#landmark-card h2').textContent,
@@ -224,9 +264,10 @@ for (let k = 0; k < lmExpect.length; k++) {
       labelExists: !!labelEl && labelEl.textContent === it.data.name,
       labelInDom: !!labelEl && document.body.contains(labelEl),
       camDist,
+      blockedBy,
     };
   }, exp.id);
-  const ok = st.cardOpen && st.cardTitle === exp.name && st.confText === exp.conf && st.labelExists && st.labelInDom && st.camDist < 300;
+  const ok = st.cardOpen && st.cardTitle === exp.name && st.confText === exp.conf && st.labelExists && st.labelInDom && st.camDist < 300 && !st.blockedBy;
   check(`地标点击飞行/标签/卡片：${exp.name}`, ok, JSON.stringify(st));
 }
 
