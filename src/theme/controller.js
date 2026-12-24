@@ -27,6 +27,10 @@ export function createThemeController({ scene, renderer, sun, hemi, landmarkRegi
       hemi.intensity = theme.light.hemiIntensity;
     }
     renderer.toneMappingExposure = theme.light.exposure;
+    // 环境反射强度随主题微调：白模弱反射保持素净，写实/卡通略强突出材质反差
+    if (scene.environment) {
+      scene.environmentIntensity = name === 'blueprint' ? 0.28 : name === 'realistic' ? 0.45 : 0.38;
+    }
 
     // 遍历场景内所有网格，按 userData.themeKey 改色
     scene.traverse((obj) => {

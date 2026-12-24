@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /**
  * 创建场景、相机、渲染器与基础光照。
@@ -53,6 +54,14 @@ export function createScene(canvasParent) {
   scene.add(sun);
 
   // 底托地面由 terrain.js 统一创建；这里不再放置占位平面
+
+  // 天光环境反射：PMREM + RoomEnvironment（程序化轻量环境，无外部贴图），
+  // 让玻璃/钢构具备真实反射层次；environmentIntensity 压低避免冲淡三主题配色。
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.35;
+  pmrem.dispose();
 
   const resize = () => {
     const w = window.innerWidth;

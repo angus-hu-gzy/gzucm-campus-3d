@@ -110,6 +110,31 @@ export function buildTerrain(layout) {
     group.add(polyGeometry(ribbonGeometry(pts, pxToUnits(p.widthPx)), 0.14, themeColors.path, 'path'));
   }
 
+  // 主干道中心白色虚线（略抬高 0.06 防闪烁；dash 4m / gap 4m，宽 0.5m）
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+  dashMat.userData.themeKey = 'stripe';
+  const dashGeo = new THREE.PlaneGeometry(0.5, 4);
+  dashGeo.rotateX(-Math.PI / 2);
+  for (const p of layout.paths || []) {
+    if ((p.widthPx ?? 0) < 10) continue; // 只给主干道画线
+    const pts = p.pointsPx.map(([px, py]) => pxToWorld(px, py));
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, z1] = pts[i];
+      const [x2, z2] = pts[i + 1];
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      const ang = Math.atan2(x2 - x1, z2 - z1);
+      for (let d = 4; d < len - 2; d += 8) {
+        const t = d / len;
+        const dash = new THREE.Mesh(dashGeo, dashMat);
+        dash.position.set(x1 + (x2 - x1) * t, 0.2, z1 + (z2 - z1) * t);
+        dash.rotation.y = ang;
+        dash.receiveShadow = true;
+        dash.userData.themeKey = 'stripe';
+        group.add(dash);
+      }
+    }
+  }
+
   // 人行小桥（秀坎涌过河通道，简约白模：桥面 + 两侧栏杆，全部挂 themeKey）
   for (const br of layout.bridges || []) {
     const [x, z] = pxToWorld(br.centerPx[0], br.centerPx[1]);

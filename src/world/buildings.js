@@ -10,8 +10,45 @@ const KIND_KEYS = {
   scenic: 'scenic',
 };
 
+/** 材质预设：按 themeKey 拉开 PBR 反差（玻璃低粗糙高反射 / 钢构金属 / 墙体哑光微纹理） */
+const MAT_PRESETS = {
+  glass: { roughness: 0.12, metalness: 0.45, envMapIntensity: 1.4 },
+  glassFrame: { roughness: 0.3, metalness: 0.35, envMapIntensity: 1.0 },
+  steel: { roughness: 0.25, metalness: 0.65, envMapIntensity: 1.2 },
+  water: { roughness: 0.15, metalness: 0.2, envMapIntensity: 1.1 },
+};
+const WALL_KEYS = new Set(['teaching', 'library', 'museum', 'default']);
+
+/** 极轻程序化墙面微纹理（Canvas 分缝感，无外部贴图；共享单例控制内存） */
+let wallTexture = null;
+function getWallTexture() {
+  if (wallTexture) return wallTexture;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 64, 64);
+  // 极淡横向分缝 + 细噪点，避免纯色塑料感（幅度 <4%，不干扰主题配色）
+  ctx.fillStyle = 'rgba(0,0,0,0.035)';
+  for (let y = 15; y < 64; y += 16) ctx.fillRect(0, y, 64, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.02)';
+  for (let i = 0; i < 40; i++) ctx.fillRect((i * 37) % 64, (i * 23) % 64, 1, 1);
+  wallTexture = new THREE.CanvasTexture(c);
+  wallTexture.wrapS = wallTexture.wrapT = THREE.RepeatWrapping;
+  wallTexture.repeat.set(3, 2);
+  wallTexture.colorSpace = THREE.SRGBColorSpace;
+  return wallTexture;
+}
+
 function mat(themeKey, color, opts = {}) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: opts.roughness ?? 0.85, metalness: opts.metalness ?? 0 });
+  const preset = MAT_PRESETS[themeKey] || {};
+  const m = new THREE.MeshStandardMaterial({
+    color,
+    roughness: opts.roughness ?? preset.roughness ?? 0.85,
+    metalness: opts.metalness ?? preset.metalness ?? 0,
+  });
+  if (preset.envMapIntensity != null) m.envMapIntensity = preset.envMapIntensity;
+  if (WALL_KEYS.has(themeKey)) m.map = getWallTexture();
   m.userData.themeKey = themeKey;
   return m;
 }
@@ -22,6 +59,42 @@ function mesh(geo, material, { x = 0, y = 0, z = 0, themeKey, cast = true, recei
   if (receive) m.receiveShadow = true;
   if (themeKey) m.userData.themeKey = themeKey;
   return m;
+}
+
+/** 屋顶细节（矩形楼）：女儿墙压顶一圈 + 内缩退台/设备间，均在轮廓内、离缝防闪烁 */
+function addRoofDetailsBox(g, width, depth, height) {
+  const roofY = height + Math.max(1.2, height * 0.05) + 0.12; // 压条顶面
+  const parapetH = 1.0, t = 0.6;
+  const pw = width * 0.97, pd = depth * 0.97;
+  const parapetMat = mat('roof', 0xb9b2a4, { roughness: 0.9 });
+  // 女儿墙四边（在压条顶面内侧一圈，离缝 0.1）
+  for (const [w, d, x, z] of [
+    [pw, t, 0, pd / 2 - t / 2], [pw, t, 0, -pd / 2 + t / 2],
+    [t, pd - 2 * t, pw / 2 - t / 2, 0], [t, pd - 2 * t, -pw / 2 + t / 2, 0],
+  ]) {
+    g.add(mesh(new THREE.BoxGeometry(w, parapetH, d), parapetMat, { x, y: roofY + parapetH / 2 + 0.1, z, themeKey: 'roof' }));
+  }
+  // 设备间体块（内缩，不超轮廓）
+  const eqW = Math.min(width * 0.3, 12), eqD = Math.min(depth * 0.35, 10), eqH = 2.6;
+  if (eqW > 3 && eqD > 3) {
+    g.add(mesh(new THREE.BoxGeometry(eqW, eqH, eqD), mat('base', 0xc9c3b6, { roughness: 0.95 }), { x: -width * 0.18, y: roofY + eqH / 2 + 0.1, z: -depth * 0.12, themeKey: 'base' }));
+    if (width > 40 && depth > 25) {
+      g.add(mesh(new THREE.BoxGeometry(eqW * 0.6, eqH * 0.7, eqD * 0.6), mat('steel', 0xdde5e2), { x: width * 0.2, y: roofY + eqH * 0.35 + 0.1, z: depth * 0.15, themeKey: 'steel' }));
+    }
+  }
+}
+
+/** 入口雨棚（矩形楼南侧正面，出挑 ≤3m 不堵通道；薄板 + 两细柱） */
+function addEntranceCanopy(g, width, depth, height) {
+  const canopyW = Math.min(width * 0.35, 14);
+  const y = Math.min(height * 0.22, 6);
+  const z = depth / 2 + 1.6;
+  g.add(mesh(new THREE.BoxGeometry(canopyW, 0.35, 3.2), mat('steel', 0xdde5e2), { y, z, themeKey: 'steel' }));
+  for (const k of [-1, 1]) {
+    g.add(mesh(new THREE.CylinderGeometry(0.18, 0.18, y - 0.2, 6), mat('steel', 0xdde5e2), { x: k * canopyW * 0.42, y: (y - 0.2) / 2, z: z + 1.2, themeKey: 'steel', cast: false }));
+  }
+  // 门洞深色玻璃
+  g.add(mesh(new THREE.BoxGeometry(canopyW * 0.6, y * 0.8, 0.3), mat('glassFrame', 0x1f7f78, { roughness: 0.4 }), { y: y * 0.4 + 0.1, z: depth / 2 + 0.25, themeKey: 'glassFrame', cast: false }));
 }
 
 /** 概览级建筑体块：主盒 + 屋顶压条 + 基座 + 楼层窗带 */
@@ -40,9 +113,13 @@ function makeBlock({ width, depth, height, kind }) {
   if (floors >= 2) {
     for (let i = 1; i < floors; i++) {
       const y = (height / floors) * i;
+      // 窗带双层：深色玻璃主线 + 浅色窗台细线，层次更丰富
       g.add(mesh(new THREE.BoxGeometry(width * 1.005, Math.max(1.2, height * 0.045), depth * 1.005), mat('band', 0x9aa7ae, { roughness: 0.6, metalness: 0.1 }), { y, themeKey: 'band', cast: false }));
+      g.add(mesh(new THREE.BoxGeometry(width * 1.008, 0.35, depth * 1.008), mat('steel', 0xdde5e2), { y: y - Math.max(1.2, height * 0.045) / 2 - 0.28, themeKey: 'steel', cast: false }));
     }
   }
+  addRoofDetailsBox(g, width, depth, height);
+  if (kind === 'teaching' && width >= 30) addEntranceCanopy(g, width, depth, height);
   return g;
 }
 
@@ -76,12 +153,31 @@ function makeFootprintBlock({ ringPx, height, kind }) {
   const base = mesh(extrude(2.3, 1.04), mat('base', 0xc9c3b6, { roughness: 0.95 }), { themeKey: 'base', receive: true });
   base.position.y = -0.15;
   g.add(base);
-  // 楼层窗带（内缩轮廓沿高度分布，用同 shape 挤出薄层外扩 0.5%）
+  // 楼层窗带（内缩轮廓沿高度分布，用同 shape 挤出薄层外扩 0.5%）+ 窗台细线
   const floors = Math.max(1, Math.floor(height / 12));
   for (let i = 1; i < floors; i++) {
     const bandH = Math.max(1.0, height * 0.04);
     const band = mesh(extrude(bandH, 1.006), mat('band', 0x9aa7ae, { roughness: 0.6, metalness: 0.1 }), { y: (height / floors) * i, themeKey: 'band', cast: false });
     g.add(band);
+    g.add(mesh(extrude(0.3, 1.009), mat('steel', 0xdde5e2), { y: (height / floors) * i - 0.42, themeKey: 'steel', cast: false }));
+  }
+  // 屋顶细节：女儿墙（外圈 0.97 与内圈 0.90 之间的环带挤出）+ 内缩设备间
+  const roofY = height + 0.12 + capH;
+  const outer = pts.map((p) => new THREE.Vector2(p.x * 0.97, p.y * 0.97));
+  const inner = pts.map((p) => new THREE.Vector2(p.x * 0.9, p.y * 0.9)).reverse();
+  const parapetShape = new THREE.Shape(outer);
+  parapetShape.holes.push(new THREE.Path(inner));
+  const parapetGeo = new THREE.ExtrudeGeometry(parapetShape, { depth: 1.0, bevelEnabled: false });
+  parapetGeo.rotateX(-Math.PI / 2);
+  g.add(mesh(parapetGeo, mat('roof', 0xb9b2a4, { roughness: 0.9 }), { y: roofY + 0.1, themeKey: 'roof' }));
+  // 设备间（轮廓质心附近内缩体块）
+  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+  const cz = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const spanX = Math.max(...xs) - Math.min(...xs), spanZ = Math.max(...ys) - Math.min(...ys);
+  const eqW = Math.min(spanX * 0.22, 10), eqD = Math.min(spanZ * 0.22, 8);
+  if (eqW > 3 && eqD > 3) {
+    g.add(mesh(new THREE.BoxGeometry(eqW, 2.4, eqD), mat('base', 0xc9c3b6, { roughness: 0.95 }), { x: cx, y: roofY + 1.3, z: cz, themeKey: 'base' }));
   }
   return g;
 }
@@ -89,12 +185,12 @@ function makeFootprintBlock({ ringPx, height, kind }) {
 /** 图书馆：横向多段楼群 + 中部青绿玻璃幕墙大厅 + 白色钢格栅屋顶 + 入口台阶/广场 */
 function makeLibrary({ width, depth, height }) {
   const g = new THREE.Group();
-  const glass = mat('glass', 0x2fa89a, { roughness: 0.35, metalness: 0.2 });
+  const glass = mat('glass', 0x2fa89a);
   const white = mat('library', 0xf6f2e8, { roughness: 0.8 });
   const roofMat = mat('roof', 0xb9b2a4, { roughness: 0.9 });
-  const teal = mat('glassFrame', 0x1f7f78, { roughness: 0.5 });
+  const teal = mat('glassFrame', 0x1f7f78);
   const stepMat = mat('base', 0xc9c3b6, { roughness: 0.95 });
-  const frameMat = mat('steel', 0xdde5e2, { roughness: 0.5, metalness: 0.3 });
+  const frameMat = mat('steel', 0xdde5e2);
 
   // 基座（不外扩过多：东侧临水）
   g.add(mesh(new THREE.BoxGeometry(width * 1.02, 2.2, depth * 1.02), stepMat, { y: 1.1, themeKey: 'base', receive: true }));
@@ -154,11 +250,11 @@ function makeLibrary({ width, depth, height }) {
 function makeMuseum({ width, depth, height }) {
   const g = new THREE.Group();
   const white = mat('museum', 0xf0ebe0, { roughness: 0.82 });
-  const glass = mat('glass', 0x2fa89a, { roughness: 0.35, metalness: 0.2 });
-  const teal = mat('glassFrame', 0x1f7f78, { roughness: 0.5 });
+  const glass = mat('glass', 0x2fa89a);
+  const teal = mat('glassFrame', 0x1f7f78);
   const stepMat = mat('base', 0xc9c3b6, { roughness: 0.95 });
   const roofMat = mat('roof', 0xb9b2a4, { roughness: 0.9 });
-  const frameMat = mat('steel', 0xdde5e2, { roughness: 0.5, metalness: 0.3 });
+  const frameMat = mat('steel', 0xdde5e2);
 
   g.add(mesh(new THREE.BoxGeometry(width * 1.08, 2.2, depth * 1.08), stepMat, { y: 1.1, themeKey: 'base', receive: true }));
 
