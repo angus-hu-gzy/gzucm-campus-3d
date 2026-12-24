@@ -168,9 +168,14 @@ export function createMinimap(layout, landmarks, { onPick } = {}) {
   };
   canvas.addEventListener('click', onClick);
 
+  const syncCollapsedClass = () => {
+    document.body.classList.toggle('mm-collapsed', root.classList.contains('is-collapsed'));
+  };
+
   toggle.addEventListener('click', () => {
     root.classList.toggle('is-collapsed');
     toggle.textContent = root.classList.contains('is-collapsed') ? '展开' : '收起';
+    syncCollapsedClass();
   });
 
   return {
@@ -178,6 +183,7 @@ export function createMinimap(layout, landmarks, { onPick } = {}) {
     toggle() {
       root.classList.toggle('is-collapsed');
       toggle.textContent = root.classList.contains('is-collapsed') ? '展开' : '收起';
+      syncCollapsedClass();
     },
   };
 }

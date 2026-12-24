@@ -182,8 +182,16 @@ for (let i = 0; i < 30; i++) {
   if (hoverState.hoveredId === 'b-dahuitang') break;
 }
 check('悬停建筑显示名称', hoverState.hoveredId === 'b-dahuitang' && hoverState.tipShown && hoverState.tipText === '大会堂', JSON.stringify({ pt: hoverPt, ...hoverState }));
-await page.mouse.move(10, 500);
-await page.mouse.move(12, 502);
+// 移开：选一个 pickAt 确认为空的屏幕点（左缘可能是列表 UI 或建筑，不能盲选）
+const emptyPt = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  for (const [x, y] of [[1200, 120], [1300, 800], [700, 80], [500, 820], [1100, 500], [200, 700]]) {
+    if (!g.buildingHover.pickAt(x, y)) return { x, y };
+  }
+  return { x: 1200, y: 120 };
+});
+await page.mouse.move(emptyPt.x + 2, emptyPt.y + 2);
+await page.mouse.move(emptyPt.x, emptyPt.y);
 await page.waitForTimeout(300);
 const hoverCleared = await page.evaluate(() => ({
   cleared: window.__GZUCM__.buildingHover.hoveredId === null && document.getElementById('building-tip').style.display === 'none',

@@ -42,21 +42,50 @@ export function createWalkControls(camera, domElement, options = {}) {
     keys.delete(e.code);
   }
   function onMouseMove(e) {
-    if (!enabled || !locked) return;
-    yaw -= e.movementX * SENSITIVITY;
-    pitch = THREE.MathUtils.clamp(pitch - e.movementY * SENSITIVITY, -MAX_PITCH, MAX_PITCH);
+    if (!enabled) return;
+    if (locked) {
+      yaw -= e.movementX * SENSITIVITY;
+      pitch = THREE.MathUtils.clamp(pitch - e.movementY * SENSITIVITY, -MAX_PITCH, MAX_PITCH);
+    } else if (dragLooking) {
+      // 指针锁定不可用（嵌入式/受限环境）时的兜底：按住左键拖拽旋转视角
+      yaw -= e.movementX * SENSITIVITY * 1.6;
+      pitch = THREE.MathUtils.clamp(pitch - e.movementY * SENSITIVITY * 1.6, -MAX_PITCH, MAX_PITCH);
+    }
+  }
+  let dragLooking = false;
+  function onPointerDown(e) {
+    if (!enabled || locked || e.button !== 0) return;
+    dragLooking = true;
+  }
+  function onPointerUp() {
+    dragLooking = false;
   }
   function onPointerLockChange() {
     locked = document.pointerLockElement === domElement;
+    if (locked) dragLooking = false;
+  }
+  function onPointerLockError() {
+    // 锁定被拒绝：静默降级为拖拽视角，不向控制台抛未捕获错误
+    locked = false;
   }
   function requestLock() {
-    if (enabled) domElement.requestPointerLock?.();
+    if (!enabled || locked) return;
+    try {
+      const ret = domElement.requestPointerLock?.();
+      // 新版浏览器返回 Promise；嵌入式 iframe/受限环境可能 reject（WrongDocumentError 等）
+      if (ret && typeof ret.catch === 'function') ret.catch(() => onPointerLockError());
+    } catch {
+      onPointerLockError();
+    }
   }
 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   document.addEventListener('mousemove', onMouseMove);
   document.addEventListener('pointerlockchange', onPointerLockChange);
+  document.addEventListener('pointerlockerror', onPointerLockError);
+  domElement.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointerup', onPointerUp);
   domElement.addEventListener('click', requestLock);
 
   /** 判断位置是否合法：在边界内 && 不撞建筑 */

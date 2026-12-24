@@ -46,7 +46,9 @@ export function createScene(canvasParent) {
   sun.shadow.camera.right = 420;
   sun.shadow.camera.top = 420;
   sun.shadow.camera.bottom = -420;
-  sun.shadow.bias = -0.0005;
+  // bias 收紧 + normalBias 沿法线偏移采样，消除白模地面的斜向阴影摩尔纹（shadow acne）
+  sun.shadow.bias = -0.00012;
+  sun.shadow.normalBias = 0.9;
   scene.add(sun);
 
   // 底托地面由 terrain.js 统一创建；这里不再放置占位平面

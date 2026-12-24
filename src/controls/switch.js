@@ -69,10 +69,67 @@ export function createModeController({ camera, domElement, layout, landmarks, bo
 
   let mode = 'orbit'; // 'orbit' | 'walk'
 
+  /** 找一个开阔站立点：优先候选点附近合法位置，否则退回出生点 */
+  const inBoundary = (x, z) => {
+    let inside = false;
+    for (let i = 0, j = boundary.length - 1; i < boundary.length; j = i++) {
+      const [xi, zi] = boundary[i];
+      const [xj, zj] = boundary[j];
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const isBlocked = (x, z) => colliders.some((c) => x > c.minX - 3 && x < c.maxX + 3 && z > c.minZ - 3 && z < c.maxZ + 3);
+  const canStand = (x, z) => boundary.length >= 3 ? inBoundary(x, z) && !isBlocked(x, z) : !isBlocked(x, z);
+  /** 开阔：距任何建筑包围盒 ≥ margin（出生视野不被墙面占满） */
+  const isOpen = (x, z, margin) =>
+    (boundary.length < 3 || inBoundary(x, z)) &&
+    !colliders.some((c) => x > c.minX - margin && x < c.maxX + margin && z > c.minZ - margin && z < c.maxZ + margin);
+  function findOpenSpotNear(px, pz, lookTx, lookTz) {
+    // 视野开阔度：朝注视方向 20/40/60m 采样都不在建筑盒内（避免出生即面壁）
+    const viewClear = (x, z) => {
+      const dx = lookTx - x;
+      const dz = lookTz - z;
+      const len = Math.hypot(dx, dz);
+      if (len < 2) return true;
+      for (const d of [20, 40, 60]) {
+        if (d >= len - 6) break; // 已接近目标建筑，前方即目标本身，允许
+        const fx = x + (dx / len) * d;
+        const fz = z + (dz / len) * d;
+        if (colliders.some((c) => fx > c.minX - 2 && fx < c.maxX + 2 && fz > c.minZ - 2 && fz < c.maxZ + 2)) return false;
+      }
+      return true;
+    };
+    // 先找开阔点（离墙 ≥18m 且视野净空），逐级放宽，最后退回合法点/出生点
+    for (const margin of [18, 12, 6]) {
+      if (isOpen(px, pz, margin) && viewClear(px, pz)) return [px, pz];
+      for (let r = 8; r <= 160; r += 8) {
+        for (let a = 0; a < 16; a++) {
+          const x = px + r * Math.cos((a / 16) * Math.PI * 2);
+          const z = pz + r * Math.sin((a / 16) * Math.PI * 2);
+          if (isOpen(x, z, margin) && viewClear(x, z)) return [x, z];
+        }
+      }
+    }
+    if (canStand(px, pz)) return [px, pz];
+    return [start[0], start[2]];
+  }
+
   function setMode(next) {
     if (next === mode) return;
     if (next === 'walk') {
-      walk.syncFromCamera(camera);
+      // 切入第一人称：落在开阔路面/广场，水平视野朝向轨道注视点（通常是当前地标或校园中心），
+      // 避免继承轨道相机的高空位置/俯仰角导致贴墙或纯色画面。
+      const t = orbit.getState().target;
+      // 注视点向校园中心方向回拉，避免出生点贴着目标建筑墙面
+      const spawnAimX = t[0] * 0.65;
+      const spawnAimZ = t[2] * 0.65;
+      const [sx, sz] = findOpenSpotNear(spawnAimX, spawnAimZ, t[0], t[2]);
+      walk.setPosition(sx, sz);
+      const lookX = t[0] - sx;
+      const lookZ = t[2] - sz;
+      const yaw = Math.hypot(lookX, lookZ) > 2 ? Math.atan2(-lookX, -lookZ) : 0;
+      walk.setOrientation(yaw, 0); // 水平视野
       walk.enabled = true;
       orbit.enabled = false;
       mode = 'walk';

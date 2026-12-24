@@ -20,7 +20,11 @@ export function createCard() {
         transform: translateY(8px);
         opacity: 0;
         pointer-events: none;
-        transition: opacity .2s ease, transform .2s ease;
+        transition: opacity .2s ease, transform .2s ease, bottom .25s ease;
+      }
+      /* 小地图收起时卡片下移补位（minimap 收起后仅剩标题条 ~34px 高） */
+      body.mm-collapsed #landmark-card {
+        bottom: 72px;
       }
       #landmark-card.is-open {
         opacity: 1;
