@@ -78,6 +78,19 @@ const expect = (cond, msg) => {
 const buildings = layout.buildings || [];
 const corners = new Map(buildings.map((b) => [b.id, rectCorners(b)]));
 
+// 景观地标造型的占地矩形（与 buildings.js 造型外扩一致：
+// 同心园绿地 width*1.4 × width*1.1；一河两岸水带 width × ~13px 栏杆外包；校训石花坛 ~width*1.9 方形）
+const landmarksData = JSON.parse(fs.readFileSync(new URL('../public/data/landmarks.json', import.meta.url), 'utf8'));
+const SCENIC_FOOTPRINT = {
+  river: (lm) => [lm.sizePx[0] * 1.02, 13.2],
+  'motto-stone': (lm) => [lm.sizePx[0] * 1.9, lm.sizePx[0] * 1.9],
+  'tongxin-garden': (lm) => [lm.sizePx[0] * 1.4, lm.sizePx[0] * 1.1],
+};
+const scenicRects = (landmarksData.landmarks || [])
+  .filter((lm) => SCENIC_FOOTPRINT[lm.id])
+  .map((lm) => ({ id: lm.id, label: lm.name, centerPx: lm.positionPx, sizePx: SCENIC_FOOTPRINT[lm.id](lm), rotation: lm.rotation || 0 }));
+const scenicCorners = new Map(scenicRects.map((s) => [s.id, rectCorners(s)]));
+
 // 供 coord-check.mjs 复用的检查函数
 export function checkNoOverlap() {
   const overlaps = [];
@@ -100,6 +113,16 @@ export function checkCornersInside() {
   }
   return outside;
 }
+/** 景观地标造型占地不与任何建筑穿模 */
+export function checkScenicNoOverlap() {
+  const hits = [];
+  for (const s of scenicRects) {
+    for (const b of buildings) {
+      if (polysIntersect(scenicCorners.get(s.id), corners.get(b.id))) hits.push(`${s.label}(${s.id}) × ${b.label}(${b.id})`);
+    }
+  }
+  return hits;
+}
 
 const isMain = (process.argv[1] || '').replace(/\\/g, '/').endsWith('layout-check.mjs');
 if (isMain) {
@@ -121,6 +144,10 @@ if (isMain) {
     }
   }
   expect(nearRiver.length === 0, `建筑与河道岸线净距 ≥ ${MIN_CLEAR}px${nearRiver.length ? '：' + nearRiver.join('；') : ''}`);
+
+  // 4. 景观地标造型占地不与建筑穿模
+  const scenicHits = checkScenicNoOverlap();
+  expect(scenicHits.length === 0, `景观地标（一河两岸/校训石/同心园）不与建筑穿模${scenicHits.length ? '：' + scenicHits.join('；') : ''}`);
 
   console.log(fail ? `\n${fail} failed` : '\nLAYOUT ALL PASS');
   process.exit(fail ? 1 : 0);

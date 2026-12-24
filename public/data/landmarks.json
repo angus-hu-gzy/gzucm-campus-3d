@@ -5,7 +5,7 @@
     "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
     "coordinateSource": "osm-ortho-z17",
     "sourceImage": "osm-ortho-17.png",
-    "note": "坐标来自 OSM z17 正射平面图（1024×720，上北下南，1px≈1.099m），网格放大逐点读图后叠加校验（ortho-verify.png）。图书馆/博物馆方位以正射图图标与标签为准：博物馆在西（左，约566,330）、图书馆在东（右，约643,310），已与需求方确认（ortho-annotated.png）。本版地标只做图书馆与博物馆；校训石/一河两岸/同心园暂缓（候选坐标见 HANDOFF.md，图上无标注需实地核对）。",
+    "note": "坐标来自 OSM z17 正射平面图（1024×720，上北下南，1px≈1.099m），网格放大逐点读图后叠加校验（ortho-verify.png）。图书馆/博物馆方位以正射图图标与标签为准：博物馆在西（左）、图书馆在东（右），已与需求方确认（ortho-annotated.png）。5 个核心地标已恢复：一河两岸按河道读图定位（ortho-osm）；校训石/同心园图上无标注，位置为估算（estimated），卡片中提示待核对。",
     "confidence": "ortho-osm"
   },
   "landmarks": [
@@ -34,6 +34,45 @@
       "summary": "全国高校首批国家二级博物馆，建筑中部高、两侧低，青绿色玻璃幕墙配白色构架，集中展示中医药文化。位于图书馆西侧、药王山东麓。",
       "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
       "tags": ["核心地标", "博物馆"]
+    },
+    {
+      "id": "river",
+      "name": "一河两岸",
+      "type": "scenic",
+      "positionPx": [612, 400],
+      "height": 4,
+      "sizePx": [40, 14],
+      "rotation": 0,
+      "confidence": "ortho-osm",
+      "summary": "秀坎涌自校园中部蜿蜒而过，两岸石栏步道与绿化相映，串联教学区与生活区，是师生晨读、散步的滨水景观带。",
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "tags": ["核心地标", "滨水"]
+    },
+    {
+      "id": "motto-stone",
+      "name": "校训石",
+      "type": "landmark",
+      "positionPx": [630, 352],
+      "height": 4,
+      "sizePx": [10, 7],
+      "rotation": 0,
+      "confidence": "estimated",
+      "summary": "镌刻校训的景观石，立于花坛草坪之间，承载学校中医药人文精神，是毕业合影与来访留念的人文地标。",
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "tags": ["核心地标", "人文"]
+    },
+    {
+      "id": "tongxin-garden",
+      "name": "同心园",
+      "type": "scenic",
+      "positionPx": [492, 352],
+      "height": 6,
+      "sizePx": [24, 18],
+      "rotation": 0,
+      "confidence": "estimated",
+      "summary": "药王山南麓草坪上的园景空间，绿地、园路与木廊架相组合，取「同心」之意，适合漫步休憩与小型交流。",
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "tags": ["核心地标", "园景"]
     }
   ]
 }

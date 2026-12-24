@@ -40,9 +40,9 @@ check('初始化句柄存在', await page.evaluate(() => !!window.__GZUCM__));
 check('加载浮层已移除', await page.evaluate(() => !document.getElementById('loading-overlay')));
 check('页面无报错', errors.length === 0, errors.join(' | '));
 
-// 1. 地标列表（本版只做图书馆+博物馆）
+// 1. 地标列表（5 个核心地标）
 const listCount = await page.locator('#landmark-list .list-item').count();
-check('地标列表 2 项', listCount === 2, `count=${listCount}`);
+check('地标列表 5 项', listCount === 5, `count=${listCount}`);
 
 // 2. 点击列表项 → 卡片出现
 await page.locator('#landmark-list .list-item').first().click();
@@ -198,6 +198,37 @@ const hoverCleared = await page.evaluate(() => ({
   lock: !!document.pointerLockElement,
 }));
 check('移开后恢复', hoverCleared.cleared, JSON.stringify(hoverCleared));
+
+// 7d. 5 个地标逐项：点击列表 → 卡片标题正确 + 相机飞行到位 + 悬浮标签存在；
+//     estimated 地标卡片显示待核对提示，ortho-osm 显示正射图校准。
+const lmExpect = [
+  { id: 'library', name: '图书馆', conf: '正射图校准' },
+  { id: 'museum', name: '广东中医药博物馆', conf: '正射图校准' },
+  { id: 'river', name: '一河两岸', conf: '正射图校准' },
+  { id: 'motto-stone', name: '校训石', conf: '位置为估算，待核对' },
+  { id: 'tongxin-garden', name: '同心园', conf: '位置为估算，待核对' },
+];
+for (let k = 0; k < lmExpect.length; k++) {
+  const exp = lmExpect[k];
+  await page.locator('#landmark-list .list-item').nth(k).click();
+  await page.waitForTimeout(1000); // flyTo 700ms + 阻尼余量
+  const st = await page.evaluate((id) => {
+    const g = window.__GZUCM__;
+    const it = g.registry.getItem(id);
+    const labelEl = it?.el;
+    const camDist = Math.hypot(g.camera.position.x - it.position.x, g.camera.position.z - it.position.z);
+    return {
+      cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
+      cardTitle: document.querySelector('#landmark-card h2').textContent,
+      confText: document.querySelector('#landmark-card .card-confidence').textContent,
+      labelExists: !!labelEl && labelEl.textContent === it.data.name,
+      labelInDom: !!labelEl && document.body.contains(labelEl),
+      camDist,
+    };
+  }, exp.id);
+  const ok = st.cardOpen && st.cardTitle === exp.name && st.confText === exp.conf && st.labelExists && st.labelInDom && st.camDist < 300;
+  check(`地标点击飞行/标签/卡片：${exp.name}`, ok, JSON.stringify(st));
+}
 
 // 8. 主题切换（用 evaluate 点击，避免 Pointer Lock/指针捕获拦截 locator 点击）
 await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-theme="cartoon"]').click());

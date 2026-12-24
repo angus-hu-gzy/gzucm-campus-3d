@@ -1,4 +1,4 @@
-﻿// 本轮改动实测：出生点/朝向、拖拽兜底、卡片-小地图联动、阴影条纹截图
+// 本轮改动实测：出生点/朝向、拖拽兜底、卡片-小地图联动、阴影条纹截图
 // 用法: 先 npm run preview，再 node scripts/ux-check.mjs（截图输出到 debug/）
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -46,11 +46,16 @@ await p.locator('#landmark-list .list-item').first().click();
 await p.waitForTimeout(400);
 const cardBottomExpanded = await p.evaluate(() => getComputedStyle(document.getElementById('landmark-card')).bottom);
 await p.evaluate(() => document.querySelector('#minimap .mm-toggle').click());
-await p.waitForTimeout(400);
-const linked = await p.evaluate(() => ({
-  bodyClass: document.body.classList.contains('mm-collapsed'),
-  cardBottom: getComputedStyle(document.getElementById('landmark-card')).bottom,
-}));
+// headless 低帧率下 bottom 过渡（.25s）按渲染帧推进，轮询到位而非按墙钟傻等
+let linked = {};
+for (let i = 0; i < 20; i++) {
+  await p.waitForTimeout(300);
+  linked = await p.evaluate(() => ({
+    bodyClass: document.body.classList.contains('mm-collapsed'),
+    cardBottom: getComputedStyle(document.getElementById('landmark-card')).bottom,
+  }));
+  if (linked.bodyClass && parseFloat(linked.cardBottom) <= 73) break;
+}
 console.log('card-link', JSON.stringify({ cardBottomExpanded, ...linked }), linked.bodyClass && parseFloat(linked.cardBottom) < parseFloat(cardBottomExpanded) ? 'PASS' : 'FAIL');
 await p.screenshot({ path: 'debug/shot-card-linked.png' });
 await p.evaluate(() => document.querySelector('#minimap .mm-toggle').click());

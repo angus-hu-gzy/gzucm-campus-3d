@@ -75,6 +75,16 @@ export function createCard() {
         border-radius: 999px;
         padding: 2px 8px;
       }
+      #landmark-card .card-confidence {
+        border-radius: 999px;
+        padding: 2px 8px;
+        background: #eef2f4;
+        color: #5a6a75;
+      }
+      #landmark-card .card-confidence.is-estimated {
+        background: #fdf3e3;
+        color: #9a6b1f;
+      }
       #landmark-card .card-source {
         color: #2f6f63;
         text-decoration: none;
@@ -88,6 +98,7 @@ export function createCard() {
     <p class="card-summary"></p>
     <div class="card-meta">
       <span class="card-tags"></span>
+      <span class="card-confidence"></span>
       <a class="card-source" target="_blank" rel="noopener">查看官网来源</a>
     </div>
   `;
@@ -96,6 +107,7 @@ export function createCard() {
   const titleEl = root.querySelector('h2');
   const summaryEl = root.querySelector('.card-summary');
   const tagsEl = root.querySelector('.card-tags');
+  const confidenceEl = root.querySelector('.card-confidence');
   const sourceEl = root.querySelector('.card-source');
   const closeBtn = root.querySelector('.card-close');
 
@@ -105,6 +117,11 @@ export function createCard() {
     titleEl.textContent = lm.name;
     summaryEl.textContent = lm.summary || '';
     tagsEl.textContent = (lm.tags || []).join(' · ');
+    // 坐标置信度：estimated 提示待核对；ortho-osm/verified 标注正射图校准
+    const est = lm.confidence === 'estimated';
+    confidenceEl.textContent = est ? '位置为估算，待核对' : '正射图校准';
+    confidenceEl.classList.toggle('is-estimated', est);
+    confidenceEl.style.display = lm.confidence ? '' : 'none';
     sourceEl.href = lm.source || '#';
     root.classList.add('is-open');
   }
