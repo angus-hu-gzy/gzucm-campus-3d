@@ -1,76 +1,124 @@
 # gzucm-campus-3d
 
-广州中医药大学 · 大学城校区 3D 交互导览页。当前进度：**M0–M5 完成，本地已可完整游玩；待部署**。
+广州中医药大学 · 大学城校区 3D 交互导览页（Three.js + Vite，纯静态，GitHub Pages 部署）。
+
+**线上访问**：<https://angus-hu-gzy.github.io/gzucm-campus-3d/>
+**仓库**：<https://github.com/angus-hu-gzy/gzucm-campus-3d>
+
+当前进度：**M0–M6 全部完成，已部署上线**。
+
+## 空间基准与校准
+
+- 唯一空间基准：OpenStreetMap Zoom 17 正射平面图 `osm-ortho-17.png`（1024×720，上北下南左西右东，中心 (512,360) = 23.060400, 113.399205，1px ≈ 1.099 m，与图上 100 m 比例尺一致）。
+- 校园轮廓只含教学区（药王山/图书馆/博物馆/楼群/秀坎涌），排除校外 3 个运动场与广药路以南地块；路网只用图上真实路名（红棉路/芒果路/榕荫路/香樟路/玉兰路/蒲影路 + 4 条边界路）。
+- 22 栋建筑逐点读图对齐（网格放大工具 `scripts/_gridcrop.mjs`），叠图验证 `ortho-verify.png`。
+- **5 个核心地标**：图书馆 (642,308)、广东中医药博物馆 (568,330)——方位以正射图为准（博物馆在西/左，图书馆在东/右）；一河两岸 (606,396) 贴合秀坎涌主道；校训石 (625,360)、同心园 (492,352) 图上无标注，`confidence: estimated`，卡片显示"位置为估算，待核对"。
+- 详细校准记录见仓库外的 `spec.md` §12/15/17/19/20/21。
 
 ## 运行
 
 ```bash
 npm.cmd install
 npm.cmd run dev        # 本地开发 http://127.0.0.1:5173/
-npm.cmd run build      # 构建到 dist/
+npm.cmd run build      # 构建到 dist/（three 引擎独立分包，业务包 ~50kB）
 npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
-npm.cmd run verify -- http://127.0.0.1:4173/   # 交互冒烟测试（需先起 preview）
 ```
 
-> Windows PowerShell 若提示 npm 执行策略问题，用 `npm.cmd` 代替 `npm`。
+> Windows PowerShell 用 `npm.cmd` 代替 `npm`。
 
 ## 操作
 
 | 操作 | 说明 |
 |---|---|
-| 轨道模式（默认） | 左键拖拽旋转、滚轮缩放、右键拖拽平移 |
-| 第一人称 | 顶部「视角 → 第一人称」切换；点击画面锁定鼠标；WASD/方向键移动、鼠标转视角、Shift 加速 |
-| 地标 | 左侧列表点击 → 相机飞过去 + 弹简介卡片；场景里可悬停/点击地标标记 |
-| 走近地标 | 第一人称靠近地标自动弹简介卡片 |
-| 小地图 | 右下角常驻，可收起；点击可定位 |
-| 主题 | 右上角：白模 / 写实 / 卡通 |
+| 轨道模式（默认） | 左键拖拽旋转、滚轮缩放、右键拖拽平移；触屏单指旋转/双指缩放 |
+| 第一人称 | 顶部「视角 → 第一人称」；点击画面锁定鼠标，WASD/方向键移动、Shift 加速、Esc 释放；指针锁定不可用时按住左键拖拽转视角 |
+| 地标 | 左侧列表点击 → 相机飞行 + 简介卡片；场景中悬停/点击地标标记；飞行机位可按地标 `cameraView` 定制防遮挡 |
+| 建筑识别 | 轨道模式悬停任意建筑 → 提亮 + 名称浮标 |
+| 走近地标 | 第一人称靠近自动弹卡片（建筑按到造型包围盒距离触发） |
+| 小地图 | 右下角常驻可收起；小屏默认收起；收起时卡片自动下移补位 |
+| 主题 | 右上角：白模 / 写实 / 卡通（所有 Mesh 按 `userData.themeKey` 统一换色） |
+| 移动端 | ≤640px：标题/顶栏分行、地标列表横向滚动、卡片居底、小地图收起，画布保留拖拽空间 |
+
+## GLB 精模替换接口（spec §9）
+
+`public/data/landmarks.json`（及 layout.json 建筑）支持可选 `model` 字段：
+
+```json
+{ "id": "library", "model": null }            // null / 缺省 → 程序化概览造型
+{ "id": "library", "model": "models/library.glb" }  // 相对 public/ 的 GLB 路径
+```
+
+- 配置有效路径时异步加载 GLB，按数据位置/旋转/尺寸对齐替换概览造型（底面贴地、XZ 居中、缩放到 sizePx/height 名义尺寸）。
+- 加载失败**静默回退**程序化造型，不阻塞其他地标；替换成功后自动重建碰撞包围盒并重放当前主题。
+- GLTFLoader 懒加载：没有任何 model 配置时不拉取解析器代码。
+- 接口测试：`node scripts/glb-check.mjs`（临时注入测试 GLB，结束后自动还原数据）。
+
+## 验收脚本
+
+先 `npm.cmd run preview`（除 coord/layout 外均需 preview 在 4173 端口）：
+
+```bash
+node scripts/coord-check.mjs    # 坐标换算/方位/尺度/轮廓内外/包围盒相交 自检（无需 preview）
+node scripts/layout-check.mjs   # 建筑两两不相交/四角在轮廓内/河道净距/景观不穿模（无需 preview）
+node scripts/verify.mjs         # 25 项交互验收：列表/卡片/行走/碰撞/走近/主题/悬停/提示条/小屏响应式
+node scripts/ux-check.mjs       # 出生点/拖拽兜底/卡片-小地图联动/控制台零报错（截图到 debug/）
+node scripts/scenic-check.mjs   # 景观地标 themeKey/三主题换色/走近触发/通路采样
+node scripts/glb-check.mjs      # GLB 替换成功 + 失败静默回退
+```
+
+截图/读图工具：`scripts/_gridcrop.mjs`（网格放大读图）、`_overlay.mjs`（叠图验证）、`_annotate.mjs`、`_overview.mjs`、`shot-landmarks.mjs`（三主题截图）。
 
 ## 目录
 
 ```
-index.html
-vite.config.js
+index.html                入口页（标题 HUD + 小屏适配）
+vite.config.js            base './'；three 引擎 advancedChunks 独立分包
 src/
-  main.js                 入口：加载数据、装配场景、交互、动画循环
-  core/scene.js           场景/相机/渲染器/光照
-  core/loader.js          数据加载（layout.json / landmarks.json）+ 进度
+  main.js                 入口：数据/场景/交互/动画循环 + GLB 升级挂载
+  core/scene.js           场景/相机/渲染器/光照（阴影 bias/normalBias 调优）
+  core/loader.js          数据加载 + 进度
   ui/loading.js           进度条浮层
-  ui/list.js              左侧地标列表
-  ui/minimap.js           右下角小地图（可收起）
-  ui/topbar.js            顶部栏（视角 / 主题切换）
-  world/terrain.js        校园底托、轮廓、水系、道路、绿地
-  world/buildings.js      概览级建筑体块（主盒 + 屋顶 + 基座 + 窗带）
-  world/trees.js          简化低多边形树木
-  controls/orbit.js       轨道相机（拖拽/缩放/平移/阻尼/触屏）
-  controls/walk.js        第一人称（WASD + 鼠标视角 + 碰撞 + 边界）
-  controls/switch.js      两模式切换，保持位置/朝向连续
-  landmarks/registry.js   地标注册、标签、悬停/点击、走近检测
-  landmarks/flyTo.js      相机平滑飞向地标
-  landmarks/card.js       地标简介卡片
-  theme/themes.js         三个主题配置（颜色/光照）
-  theme/controller.js     主题应用（按 userData.themeKey 统一换色）
-  utils/coord.js          像素坐标 → 场景坐标、点在多边形内
+  ui/list.js              地标列表（小屏横向滚动）
+  ui/minimap.js           小地图（可收起；小屏默认收起；联动卡片）
+  ui/topbar.js            顶部栏（视角/主题）
+  ui/hintbar.js           底部操作提示条（模式化文案，8s 淡出可关闭）
+  ui/buildingHover.js     建筑悬停提亮 + 名称浮标
+  world/terrain.js        底托/轮廓/水系/道路/绿地
+  world/buildings.js      建筑体块 + 图书馆/博物馆/景观专用造型 + computeBounds
+  world/glbUpgrade.js     GLB 精模替换接口（懒加载 GLTFLoader，静默回退）
+  world/trees.js          低多边形树木
+  controls/orbit.js       轨道相机（阻尼/触屏）
+  controls/walk.js        第一人称（WASD/碰撞/边界/PointerLock 兜底拖拽）
+  controls/switch.js      模式切换（开阔点出生 + 水平朝向）
+  landmarks/registry.js   地标注册/标签/悬停点击/走近检测（按包围盒距离）
+  landmarks/flyTo.js      相机飞行（支持地标级 cameraView 防遮挡）
+  landmarks/card.js       简介卡片（置信度标签/小屏居底/小地图联动）
+  theme/themes.js         三主题配色与光照
+  theme/controller.js     按 userData.themeKey 统一换色
+  utils/coord.js          OSM 像素 ↔ 场景/经纬度换算
 public/data/
-  layout.json             校园布局（像素坐标，estimated）
-  landmarks.json          5 个核心地标元数据与简介
-scripts/
-  verify.mjs              交互冒烟测试（Playwright）
-  shots.mjs               截图脚本
-  debug-walk.mjs          第一人称调试（可删）
-  根目录：trace-grid.mjs、trace-overlay.mjs、shot-page.mjs（量坐标/核对/截图工具）
+  layout.json             校园布局（22 栋建筑，正射逐点校准）
+  landmarks.json          5 地标元数据（confidence/cameraView/model）
+scripts/                  验收与读图工具（见上）
+debug/                    调试产物（gitignore）
 ```
 
 ## 进度
 
 - [x] M0 项目初始化与骨架
-- [x] M1 数据准备与场地（官网平面图量取 + 概览级白模校园）
-- [x] M2 相机与移动（轨道相机 + 第一人称 + 碰撞 + 切换）
-- [x] M3 地标交互（列表/悬停/点击/飞行/卡片/走近触发/标签）
-- [x] M4 UI 与主题（列表、小地图、顶部栏、白模/写实/卡通）
-- [x] M5 打磨与性能（树木、加载、边界兜底、碰撞、主题）
-- [ ] M6 测试、构建与部署：本地构建 + 验证脚本已完成；**待建 GitHub 仓库并部署 Pages**
+- [x] M1 数据准备与场地（OSM 正射逐点校准 + 概览级白模校园）
+- [x] M2 相机与移动（轨道 + 第一人称 + 碰撞 + 切换 + PointerLock 兜底）
+- [x] M3 地标交互（列表/悬停/点击/飞行/卡片/走近触发/标签/防遮挡机位）
+- [x] M4 UI 与主题（列表、小地图、顶部栏、提示条、白模/写实/卡通）
+- [x] M5 打磨与性能（树木、加载、阴影调优、建筑悬停识别、小屏响应式）
+- [x] M6 测试、构建与部署（25 项验收 + 5 套自检脚本 + three 分包 + GitHub Pages 上线）
 
 ## 已知事项
-- 坐标为官网平面图估算（`confidence: estimated`），未现场测绘。
-- 第一人称碰撞用 AABB 近似（忽略建筑旋转），够用于概览级漫游。
-- 部署 Pages 需要你提供/确认 GitHub 仓库，或授权我创建。
+
+- 校训石/同心园位置为估算（`estimated`），待实地核对；其余坐标为正射图读数（精度约 ±8 m）。
+- 第一人称碰撞用造型 AABB 近似，概览级漫游够用。
+- three 引擎包 ~660kB（gzip ~165kB）为引擎本体，已与业务代码（~50kB）分离缓存。
+
+## 部署
+
+push 到 `main` 后 GitHub Actions 自动构建部署 Pages（约 1 分钟生效）。构建产物 `base: './'`，可部署任意子路径。

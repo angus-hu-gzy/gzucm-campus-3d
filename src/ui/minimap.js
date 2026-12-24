@@ -51,6 +51,21 @@ export function createMinimap(layout, landmarks, { onPick } = {}) {
       #minimap.is-collapsed canvas {
         display: none;
       }
+      @media (max-width: 640px) {
+        /* 小屏：默认收起（JS 同步），展开时也缩小，给画布留拖拽空间 */
+        #minimap {
+          right: 10px;
+          bottom: 10px;
+          width: 150px;
+        }
+        #minimap.is-collapsed {
+          width: 96px;
+        }
+        /* 卡片打开时小地图让位（卡片居底全宽） */
+        body.card-open #minimap {
+          display: none;
+        }
+      }
     </style>
     <div class="mm-head">
       <span>校园地图</span>
@@ -171,6 +186,18 @@ export function createMinimap(layout, landmarks, { onPick } = {}) {
   const syncCollapsedClass = () => {
     document.body.classList.toggle('mm-collapsed', root.classList.contains('is-collapsed'));
   };
+
+  // 小屏默认收起，保证 3D 画布可视/拖拽空间（随视口切换同步，只影响小屏状态）
+  const mq = window.matchMedia('(max-width: 640px)');
+  const syncMobileCollapse = () => {
+    if (mq.matches) {
+      root.classList.add('is-collapsed');
+      toggle.textContent = '展开';
+    }
+    syncCollapsedClass();
+  };
+  mq.addEventListener?.('change', syncMobileCollapse);
+  syncMobileCollapse();
 
   toggle.addEventListener('click', () => {
     root.classList.toggle('is-collapsed');

@@ -10,5 +10,18 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    // three 引擎包 ~660kB 为引擎本体（gzip ~165kB），已与业务代码分离缓存；
+    // 阈值上调到 700 只对"引擎包预期体积"放行，业务包超限仍会告警。
+    chunkSizeWarningLimit: 700,
+    rolldownOptions: {
+      output: {
+        // three 引擎单独分包（FR-6.2 / plan M6）：业务代码与引擎缓存分离
+        advancedChunks: {
+          groups: [
+            { name: 'three', test: /node_modules[\\/]three/ },
+          ],
+        },
+      },
+    },
   },
 });

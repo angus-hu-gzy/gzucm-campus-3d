@@ -287,6 +287,45 @@ await page.evaluate(() => document.querySelector('#minimap .mm-toggle').click())
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(400);
 check('手机视口下页面仍可渲染', await page.evaluate(() => !!document.querySelector('#app canvas') && window.innerWidth === 390));
+
+// 10b. 小屏响应式：无横向溢出；标题/顶栏/列表互不重叠；小地图默认收起或缩小
+const mobileLayout = await page.evaluate(() => {
+  const rect = (sel) => document.querySelector(sel)?.getBoundingClientRect() || null;
+  const overlap = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const hud = rect('.hud-title');
+  const topbar = rect('#topbar');
+  const list = rect('#landmark-list');
+  const mm = document.getElementById('minimap');
+  const mmRect = mm.getBoundingClientRect();
+  return {
+    noHScroll: document.documentElement.scrollWidth <= window.innerWidth + 1,
+    hudTopbarOverlap: overlap(hud, topbar),
+    hudListOverlap: overlap(hud, list),
+    topbarListOverlap: overlap(topbar, list),
+    topbarInScreen: topbar.right <= window.innerWidth + 1 && topbar.left >= -1,
+    listInScreen: list.right <= window.innerWidth + 1,
+    mmSmall: mm.classList.contains('is-collapsed') || mmRect.width <= 160,
+  };
+});
+check('小屏无横向溢出/控件不重叠', mobileLayout.noHScroll && !mobileLayout.hudTopbarOverlap && !mobileLayout.hudListOverlap && !mobileLayout.topbarListOverlap && mobileLayout.topbarInScreen && mobileLayout.listInScreen, JSON.stringify(mobileLayout));
+check('小屏小地图收起或缩小', mobileLayout.mmSmall, JSON.stringify({ mmSmall: mobileLayout.mmSmall }));
+
+// 10c. 小屏卡片居底且不与列表重叠
+await page.locator('#landmark-list .list-item').first().click();
+await page.waitForTimeout(500);
+const mobileCard = await page.evaluate(() => {
+  const card = document.getElementById('landmark-card').getBoundingClientRect();
+  const list = document.getElementById('landmark-list').getBoundingClientRect();
+  const overlap = card.left < list.right && list.left < card.right && card.top < list.bottom && list.top < card.bottom;
+  return {
+    nearBottom: window.innerHeight - card.bottom < 24,
+    inScreen: card.left >= -1 && card.right <= window.innerWidth + 1,
+    listOverlap: overlap,
+    noHScroll: document.documentElement.scrollWidth <= window.innerWidth + 1,
+  };
+});
+check('小屏卡片居底不压列表', mobileCard.nearBottom && mobileCard.inScreen && !mobileCard.listOverlap && mobileCard.noHScroll, JSON.stringify(mobileCard));
+await page.evaluate(() => document.querySelector('#landmark-card .card-close').click());
 await page.setViewportSize({ width: 1440, height: 900 });
 
 await page.screenshot({ path: path.join(here, 'shot-verify.png') });

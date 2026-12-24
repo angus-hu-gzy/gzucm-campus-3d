@@ -1,0 +1,130 @@
+// GLB 精模替换接口测试：临时把校训石 model 指向不存在文件 → 静默回退；
+// 再生成一个最小合法 GLB（立方体）→ 加载替换成功且 bounds 重建。
+// 用法: 先 npm run preview，再 node scripts/glb-check.mjs（结束后恢复 landmarks.json）
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright-core');
+
+const LM_PATH = 'public/data/landmarks.json';
+const LM_DIST = 'dist/data/landmarks.json';
+const GLB_PATH = 'public/models/_test-cube.glb';
+const GLB_DIST = 'dist/models/_test-cube.glb';
+const original = fs.readFileSync(LM_PATH, 'utf8');
+const originalDist = fs.existsSync(LM_DIST) ? fs.readFileSync(LM_DIST, 'utf8') : null;
+
+/** 最小合法 GLB：单个立方体 mesh（用 three 在 Node 端导出太重，手工拼 glTF JSON + BIN） */
+function makeCubeGlb() {
+  // 8 顶点立方体（边长 2，中心原点，底 y=0..2）
+  const pos = new Float32Array([
+    -1, 0, -1, 1, 0, -1, 1, 2, -1, -1, 2, -1,
+    -1, 0, 1, 1, 0, 1, 1, 2, 1, -1, 2, 1,
+  ]);
+  const idx = new Uint16Array([
+    0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6,
+    0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7,
+    0, 3, 7, 0, 7, 4, 1, 5, 6, 1, 6, 2,
+  ]);
+  const bin = Buffer.concat([Buffer.from(pos.buffer), Buffer.from(idx.buffer)]);
+  const json = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 8, type: 'VEC3', min: [-1, 0, -1], max: [1, 2, 1] },
+      { bufferView: 1, componentType: 5123, count: 36, type: 'SCALAR' },
+    ],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: pos.byteLength },
+      { buffer: 0, byteOffset: pos.byteLength, byteLength: idx.byteLength },
+    ],
+    buffers: [{ byteLength: bin.length }],
+  };
+  let jsonBuf = Buffer.from(JSON.stringify(json), 'utf8');
+  const jsonPad = (4 - (jsonBuf.length % 4)) % 4;
+  jsonBuf = Buffer.concat([jsonBuf, Buffer.alloc(jsonPad, 0x20)]);
+  const binPad = (4 - (bin.length % 4)) % 4;
+  const binPadded = Buffer.concat([bin, Buffer.alloc(binPad)]);
+  const total = 12 + 8 + jsonBuf.length + 8 + binPadded.length;
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0); header.writeUInt32LE(2, 4); header.writeUInt32LE(total, 8);
+  const jh = Buffer.alloc(8); jh.writeUInt32LE(jsonBuf.length, 0); jh.writeUInt32LE(0x4e4f534a, 4);
+  const bh = Buffer.alloc(8); bh.writeUInt32LE(binPadded.length, 0); bh.writeUInt32LE(0x004e4942, 4);
+  return Buffer.concat([header, jh, jsonBuf, bh, binPadded]);
+}
+
+function setModel(path) {
+  const j = JSON.parse(original);
+  j.landmarks.find((l) => l.id === 'motto-stone').model = path;
+  const out = JSON.stringify(j, null, 2) + '\n';
+  fs.writeFileSync(LM_PATH, out);
+  if (originalDist != null) fs.writeFileSync(LM_DIST, out); // preview 服务 dist，需同步
+}
+
+const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--headless=new', '--disable-gpu', '--use-gl=angle', '--enable-unsafe-swiftshader'] });
+let fail = 0;
+try {
+  // 场景 1：model 指向不存在文件 → 静默回退程序化造型（页面正常、无 pageerror）
+  setModel('models/_not-exist.glb');
+  {
+    const p = await b.newPage({ viewport: { width: 1200, height: 800 } });
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
+    await p.waitForTimeout(2000);
+    const st = await p.evaluate(() => {
+      const g = window.__GZUCM__;
+      const grp = g.scene.getObjectByName('landmark-models');
+      const ms = grp.children.find((c) => c.userData.id === 'motto-stone');
+      let meshes = 0;
+      ms.traverse((o) => { if (o.isMesh) meshes++; });
+      return { meshes, model: ms.userData.model || null, boundsOk: !!g.bounds['motto-stone'], init: !!g };
+    });
+    const ok = st.init && st.meshes >= 3 && !st.model && st.boundsOk && errors.length === 0;
+    console.log('fallback', JSON.stringify(st), ok ? 'PASS' : 'FAIL');
+    if (!ok) fail++;
+    await p.close();
+  }
+  // 场景 2：合法 GLB → 替换成功、尺寸对齐、bounds 重建、主题 key 挂载
+  fs.mkdirSync('public/models', { recursive: true });
+  fs.writeFileSync(GLB_PATH, makeCubeGlb());
+  if (originalDist != null) {
+    fs.mkdirSync('dist/models', { recursive: true });
+    fs.writeFileSync(GLB_DIST, makeCubeGlb());
+  }
+  setModel('models/_test-cube.glb');
+  {
+    const p = await b.newPage({ viewport: { width: 1200, height: 800 } });
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
+    await p.waitForTimeout(2500);
+    const st = await p.evaluate(() => {
+      const g = window.__GZUCM__;
+      const grp = g.scene.getObjectByName('landmark-models');
+      const ms = grp.children.find((c) => c.userData.id === 'motto-stone');
+      const bd = g.bounds['motto-stone'];
+      const w = bd.max[0] - bd.min[0];
+      let themeOk = true;
+      ms.traverse((o) => { if (o.isMesh && !o.userData.themeKey) themeOk = false; });
+      return { model: ms.userData.model || null, width: +w.toFixed(1), themeOk, minY: +bd.min[1].toFixed(2) };
+    });
+    // 立方体应被缩放到 sizePx[0]=10px ≈ 11m 宽，底面贴地
+    const ok = st.model === 'models/_test-cube.glb' && Math.abs(st.width - 11) < 1.5 && st.themeOk && Math.abs(st.minY) < 0.1 && errors.length === 0;
+    console.log('glb-replace', JSON.stringify(st), ok ? 'PASS' : 'FAIL');
+    if (!ok) fail++;
+    await p.close();
+  }
+} finally {
+  fs.writeFileSync(LM_PATH, original);
+  if (originalDist != null) fs.writeFileSync(LM_DIST, originalDist);
+  if (fs.existsSync(GLB_PATH)) fs.unlinkSync(GLB_PATH);
+  if (fs.existsSync(GLB_DIST)) fs.unlinkSync(GLB_DIST);
+  try { fs.rmdirSync('public/models'); } catch {}
+  try { fs.rmdirSync('dist/models'); } catch {}
+  await b.close();
+}
+console.log(fail ? `${fail} failed` : 'GLB ALL PASS');
+process.exit(fail ? 1 : 0);

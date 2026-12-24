@@ -47,6 +47,22 @@ export function createTopbar({ onModeChange, onThemeChange } = {}) {
         color: #6b7a84;
         padding: 0 4px;
       }
+      @media (max-width: 640px) {
+        #topbar {
+          top: 64px;
+          right: 10px;
+          left: 10px;
+          justify-content: flex-end;
+          gap: 6px;
+        }
+        #topbar .tb-btn {
+          font-size: 11px;
+          padding: 5px 8px;
+        }
+        #topbar .tb-label {
+          display: none;
+        }
+      }
     </style>
   `;
 

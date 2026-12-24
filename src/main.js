@@ -3,6 +3,7 @@ import { loadCampusData } from './core/loader.js';
 import { createLoading } from './ui/loading.js';
 import { buildTerrain } from './world/terrain.js';
 import { buildBuildings, buildTracks, buildLandmarkModels, computeBounds } from './world/buildings.js';
+import { upgradeModelsWithGLB } from './world/glbUpgrade.js';
 import { buildTrees } from './world/trees.js';
 import { createModeController } from './controls/switch.js';
 import { createLandmarkRegistry } from './landmarks/registry.js';
@@ -118,6 +119,19 @@ async function main() {
 
   const themes = createThemeController({ scene, renderer, sun, hemi, landmarkRegistry: registry });
   themes.apply('blueprint');
+
+  // GLB 精模替换接口（spec §9）：地标/建筑配置 model 路径时异步加载替换概览造型；
+  // 成功后重建该对象碰撞包围盒并重放当前主题；失败静默回退，不阻塞。
+  const refreshBounds = (id) => {
+    const obj = buildings.children.find((c) => c.name === id) || landmarkModels.children.find((c) => c.userData.id === id);
+    if (!obj) return;
+    obj.updateMatrixWorld(true);
+    const bd = computeBounds(obj);
+    if (bd) bounds[id] = bd;
+    themes.apply(themes.current);
+  };
+  upgradeModelsWithGLB(landmarkModels, landmarks.landmarks || [], { onReplaced: refreshBounds });
+  upgradeModelsWithGLB(buildings, layout.buildings || [], { onReplaced: refreshBounds });
 
   let last = performance.now();
   let frame = 0;

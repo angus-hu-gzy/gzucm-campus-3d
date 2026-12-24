@@ -90,6 +90,25 @@ export function createCard() {
         text-decoration: none;
         border-bottom: 1px dotted #2f6f63;
       }
+      @media (max-width: 640px) {
+        /* 小屏：卡片居底贴合、限高可滚，不与顶部列表/小地图打架 */
+        #landmark-card {
+          left: 10px;
+          right: 10px;
+          bottom: 10px;
+          width: auto;
+          max-height: 38vh;
+          overflow-y: auto;
+          padding: 12px 14px 10px;
+        }
+        body.mm-collapsed #landmark-card {
+          bottom: 10px;
+        }
+        #landmark-card .card-summary {
+          font-size: 12px;
+          line-height: 1.6;
+        }
+      }
     </style>
     <div class="card-title">
       <h2></h2>
@@ -124,9 +143,11 @@ export function createCard() {
     confidenceEl.style.display = lm.confidence ? '' : 'none';
     sourceEl.href = lm.source || '#';
     root.classList.add('is-open');
+    document.body.classList.add('card-open');
   }
   function close() {
     root.classList.remove('is-open');
+    document.body.classList.remove('card-open');
   }
 
   return { open, close, root };

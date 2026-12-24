@@ -51,6 +51,30 @@ export function createList(landmarks, { onSelect } = {}) {
       #landmark-list .list-item.is-active .list-dot {
         background: #fff;
       }
+      @media (max-width: 640px) {
+        /* 小屏：列表变顶部横向可滚动条（topbar 下方），不占画布中部 */
+        #landmark-list {
+          left: 10px;
+          right: 10px;
+          top: 104px;
+          width: auto;
+          flex-direction: row;
+          gap: 6px;
+          overflow-x: auto;
+          padding-bottom: 4px;
+          scrollbar-width: none;
+        }
+        #landmark-list::-webkit-scrollbar { display: none; }
+        #landmark-list .list-item {
+          flex: none;
+          padding: 6px 10px;
+          font-size: 12px;
+          white-space: nowrap;
+        }
+        #landmark-list .list-item:hover {
+          transform: none;
+        }
+      }
     </style>
   `;
 
