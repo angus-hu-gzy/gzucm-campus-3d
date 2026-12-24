@@ -81,16 +81,20 @@ export function buildTerrain(layout) {
       const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
       const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
       const tiers = [
-        { scale: 0.72, y: 0.06, h: 3.2 },
-        { scale: 0.45, y: 3.26, h: 3.0 },
+        { scale: 0.72, y: 0.1, h: 3.1 },
+        { scale: 0.45, y: 3.4, h: 2.8 },
       ];
       for (const t of tiers) {
         const ring = pts.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * t.scale, cz + (z - cz) * t.scale));
         const geo = new THREE.ExtrudeGeometry(new THREE.Shape(ring), { depth: t.h, bevelEnabled: false });
         geo.rotateX(-Math.PI / 2); // 与 polyGeometry 同约定 (x,y)→(x,z)；挤出方向 → +Y
-        const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: themeColors.green, roughness: 0.95 }));
+        const tm = new THREE.MeshStandardMaterial({ color: themeColors.green, roughness: 0.95 });
+        tm.polygonOffset = true;
+        tm.polygonOffsetFactor = -1;
+        tm.polygonOffsetUnits = -1;
+        const m = new THREE.Mesh(geo, tm);
         m.position.y = t.y;
-        m.castShadow = true;
+        m.castShadow = false; // 台地不投影，消除远景斜视条纹
         m.receiveShadow = true;
         m.userData.themeKey = 'green';
         group.add(m);
@@ -98,10 +102,15 @@ export function buildTerrain(layout) {
     }
   }
 
-  // 水系
+  // 水系（不投影只接收；polygonOffset 与绿地/路面深度分离，消除远景斜视条纹）
   for (const w of layout.water || []) {
     const pts = w.pointsPx.map(([px, py]) => pxToWorld(px, py));
-    group.add(polyGeometry(ribbonGeometry(pts, pxToUnits(w.widthPx)), 0.10, themeColors.water, 'water'));
+    const mesh = polyGeometry(ribbonGeometry(pts, pxToUnits(w.widthPx)), 0.10, themeColors.water, 'water');
+    mesh.castShadow = false;
+    mesh.material.polygonOffset = true;
+    mesh.material.polygonOffsetFactor = -1;
+    mesh.material.polygonOffsetUnits = -1;
+    group.add(mesh);
   }
 
   // 道路
@@ -110,24 +119,75 @@ export function buildTerrain(layout) {
     group.add(polyGeometry(ribbonGeometry(pts, pxToUnits(p.widthPx)), 0.14, themeColors.path, 'path'));
   }
 
-  // 主干道中心白色虚线（略抬高 0.06 防闪烁；dash 4m / gap 4m，宽 0.5m）
+  // 主干道/校内主路中心白色虚线：逐段沿道路中心折线铺设（dash 4m / gap 4m，宽 0.5m）。
+  // 几何直接按段方向构造四角（不用 rotation.y，杜绝旋转约定错位）；
+  // 与水体/绿地/建筑相交的 dash 逐个剔除，绝不穿过草坪、楼群或河面。
   const dashMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
   dashMat.userData.themeKey = 'stripe';
-  const dashGeo = new THREE.PlaneGeometry(0.5, 4);
-  dashGeo.rotateX(-Math.PI / 2);
+  dashMat.polygonOffset = true;
+  dashMat.polygonOffsetFactor = -1;
+  dashMat.polygonOffsetUnits = -1;
+  const MARKED_ROADS = new Set(['hongmian', 'zhonghuan-east', 'gzy-road', 'waihuan-east', 'guangyao-road']);
+  const inPolyXZ = (x, z, poly) => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, zi] = poly[i], [xj, zj] = poly[j];
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const nearPolylineXZ = (x, z, pts, dist) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
+      const dx = x2 - x1, dz = z2 - z1;
+      const len2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / len2));
+      if (Math.hypot(x - (x1 + t * dx), z - (z1 + t * dz)) < dist) return true;
+    }
+    return false;
+  };
+  const waterWorld = (layout.water || []).map((w) => ({ pts: w.pointsPx.map(([px, py]) => pxToWorld(px, py)), half: pxToUnits(w.widthPx) / 2 }));
+  const greenWorld = (layout.greenZones || []).map((g) => g.pointsPx.map(([px, py]) => pxToWorld(px, py)));
+  const buildingWorld = (layout.buildings || []).map((b) => {
+    const ring = b.footprintPx || (() => {
+      const [cx, cy] = b.centerPx, [w, h] = b.sizePx;
+      const a = ((b.rotation || 0) * Math.PI) / 180;
+      const cos = Math.cos(a), sin = Math.sin(a);
+      return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([px, py]) => [cx + px * cos - py * sin, cy + px * sin + py * cos]);
+    })();
+    return ring.map(([px, py]) => pxToWorld(px, py));
+  });
+  const dashClear = (x, z) => {
+    for (const w of waterWorld) if (nearPolylineXZ(x, z, w.pts, w.half + 2)) return false;
+    for (const poly of greenWorld) if (inPolyXZ(x, z, poly)) return false;
+    for (const poly of buildingWorld) if (inPolyXZ(x, z, poly)) return false;
+    return true;
+  };
   for (const p of layout.paths || []) {
-    if ((p.widthPx ?? 0) < 10) continue; // 只给主干道画线
+    if (!MARKED_ROADS.has(p.id)) continue;
     const pts = p.pointsPx.map(([px, py]) => pxToWorld(px, py));
     for (let i = 0; i < pts.length - 1; i++) {
       const [x1, z1] = pts[i];
       const [x2, z2] = pts[i + 1];
       const len = Math.hypot(x2 - x1, z2 - z1);
-      const ang = Math.atan2(x2 - x1, z2 - z1);
+      if (len < 6) continue;
+      const dx = (x2 - x1) / len, dz = (z2 - z1) / len; // 段方向单位向量
+      const nx = -dz, nz = dx;                          // 法向
+      const halfW = 0.25, halfL = 2;
       for (let d = 4; d < len - 2; d += 8) {
-        const t = d / len;
-        const dash = new THREE.Mesh(dashGeo, dashMat);
-        dash.position.set(x1 + (x2 - x1) * t, 0.2, z1 + (z2 - z1) * t);
-        dash.rotation.y = ang;
+        const cxp = x1 + dx * d, czp = z1 + dz * d;
+        if (!dashClear(cxp, czp)) continue;
+        // 四角直接按方向构造（中心 ± 半长*方向 ± 半宽*法向），无旋转歧义
+        const corners = [
+          [cxp - dx * halfL + nx * halfW, czp - dz * halfL + nz * halfW],
+          [cxp + dx * halfL + nx * halfW, czp + dz * halfL + nz * halfW],
+          [cxp + dx * halfL - nx * halfW, czp + dz * halfL - nz * halfW],
+          [cxp - dx * halfL - nx * halfW, czp - dz * halfL - nz * halfW],
+        ];
+        const geo = new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, z]) => new THREE.Vector2(x, z))));
+        geo.rotateX(-Math.PI / 2);
+        geo.translate(0, 0.2, 0);
+        const dash = new THREE.Mesh(geo, dashMat);
         dash.receiveShadow = true;
         dash.userData.themeKey = 'stripe';
         group.add(dash);
