@@ -1,5 +1,9 @@
 # 交接记录（2026-12-24 凌晨，暂停点）
 
+> 【2026-12-24 中午更新】第三轮校准已完成并上线（commit 3564738 及后续）。
+> 随后按需求方指示，地标收敛为图书馆+博物馆两项；下文"5 地标"候选坐标留作
+> 校训石/一河两岸/同心园恢复时的存档（图上无标注，estimated，需实地核对）。
+
 ## 当前状态
 - **项目代码零改动**：layout.json / landmarks.json / src 全部还是原样（M0–M6 基线，build 与 13/13 verify 原本通过）。
 - 新增的只有读图工具与裁剪图（scripts/_gridcrop.mjs、scripts/_annotate.mjs、ortho-crop-*.png、ortho-annotated.png），不影响构建。

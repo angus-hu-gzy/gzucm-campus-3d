@@ -238,7 +238,7 @@ export function buildBuildings(layout) {
   return group;
 }
 
-/** 5 个核心地标的景点造型（在建筑群之外的地标标识处使用） */
+/** 核心地标的景点造型（在建筑群之外的地标标识处使用；当前只做图书馆/博物馆，其余造型保留备用） */
 export function buildLandmarkModels(landmarks) {
   const group = new THREE.Group();
   group.name = 'landmark-models';

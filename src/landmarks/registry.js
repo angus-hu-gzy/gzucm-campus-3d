@@ -9,7 +9,7 @@ import { pxToWorld } from '../utils/coord.js';
  *  - 点击 / 悬停 raycast
  *  - 第一人称走近自动触发
  */
-export function createLandmarkRegistry({ scene, camera, landmarks, domElement, onSelect, onApproach }) {
+export function createLandmarkRegistry({ scene, camera, landmarks, domElement, onSelect, onApproach, bounds = {} }) {
   const labelRenderer = new CSS2DRenderer();
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
   labelRenderer.domElement.style.position = 'fixed';
@@ -155,10 +155,20 @@ export function createLandmarkRegistry({ scene, camera, landmarks, domElement, o
     resize() {
       labelRenderer.setSize(window.innerWidth, window.innerHeight);
     },
-    /** 第一人称走近检测：进入 triggerRadius 时返回地标（每次进入只触发一次） */
+    /** 第一人称走近检测：进入触发范围时返回地标（每次进入只触发一次）。
+     *  建筑类地标用"到造型包围盒的距离"（碰撞盒含台阶/广场，中心距外墙可远超 22m，
+     *  按中心距离判定会永远无法触发）；景点类仍按到中心距离 22m。 */
     checkApproach(playerPos) {
       for (const it of items) {
-        const inside = Math.hypot(playerPos.x - it.position.x, playerPos.z - it.position.z) < 22;
+        const bd = bounds[it.data.id] || bounds[`b-${it.data.id}`];
+        let inside;
+        if (bd && bd.min && bd.max) {
+          const dx = Math.max(bd.min[0] - playerPos.x, 0, playerPos.x - bd.max[0]);
+          const dz = Math.max(bd.min[2] - playerPos.z, 0, playerPos.z - bd.max[2]);
+          inside = Math.hypot(dx, dz) < 12; // 距造型外墙 12m 内
+        } else {
+          inside = Math.hypot(playerPos.x - it.position.x, playerPos.z - it.position.z) < 22;
+        }
         if (inside && !it.approached) {
           it.approached = true;
           onApproach?.(it.data);

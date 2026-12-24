@@ -40,9 +40,9 @@ check('初始化句柄存在', await page.evaluate(() => !!window.__GZUCM__));
 check('加载浮层已移除', await page.evaluate(() => !document.getElementById('loading-overlay')));
 check('页面无报错', errors.length === 0, errors.join(' | '));
 
-// 1. 地标列表
+// 1. 地标列表（本版只做图书馆+博物馆）
 const listCount = await page.locator('#landmark-list .list-item').count();
-check('地标列表 5 项', listCount === 5, `count=${listCount}`);
+check('地标列表 2 项', listCount === 2, `count=${listCount}`);
 
 // 2. 点击列表项 → 卡片出现
 await page.locator('#landmark-list .list-item').first().click();
@@ -89,22 +89,29 @@ check(
 );
 
 // 5. 校内边界：放到校园外往内走仍合法；从校内往外走不越过轮廓（只验证合法性函数不漏）
-// 6. 走近地标自动弹卡片
+// 6. 走近地标自动弹卡片（博物馆）：沿 AABB 西侧外的南北向空地走廊向北走（yaw=0，朝 -Z），
+//    走近判定按"到造型包围盒距离 <12m"。headless SwiftShader 帧率低（有效步速 ~1.1m/s），
+//    起点放在走廊南端（盒外 ~19m），轮询卡片标题直到弹出（上限 40s）。
 await page.evaluate(() => {
   const g = window.__GZUCM__;
-  const lm = g.landmarks.landmarks.find((x) => x.id === 'tongxin-garden');
-  const SCALE = 1.099, ORIGIN = { x: 512, y: 360 };
-  const x = (lm.positionPx[0] - ORIGIN.x) * SCALE;
-  const z = (lm.positionPx[1] - ORIGIN.y) * SCALE;
-  g.modes.walk.setPosition(x + 40, z);
-  g.modes.walk.setPosition(x + 8, z);
+  const bnd = g.bounds['b-museum'];
+  const laneX = bnd.min[0] - 6; // 西侧走廊（避开建筑 AABB，距西墙 6m < 12m 触发距离）
+  g.modes.walk.setPosition(laneX, bnd.max[2] + 18); // 盒外南端（距盒 ~19m，圈外）
+  g.modes.walk.setOrientation(0, 0); // 朝 -Z（北），沿走廊走进触发范围
 });
-await page.waitForTimeout(400);
+await page.keyboard.down('KeyW');
+let approachTitle = '';
+for (let i = 0; i < 80; i++) {
+  await page.waitForTimeout(500);
+  approachTitle = await page.evaluate(() => (document.getElementById('landmark-card').classList.contains('is-open') ? document.querySelector('#landmark-card h2').textContent : ''));
+  if (approachTitle === '广东中医药博物馆') break;
+}
+await page.keyboard.up('KeyW');
 const cardAfterApproach = await page.evaluate(() => ({
   open: document.getElementById('landmark-card').classList.contains('is-open'),
   title: document.querySelector('#landmark-card h2').textContent,
 }));
-check('走近地标自动弹卡片', cardAfterApproach.open && cardAfterApproach.title === '同心园', JSON.stringify(cardAfterApproach));
+check('走近地标自动弹卡片', approachTitle === '广东中医药博物馆' && cardAfterApproach.open, JSON.stringify(cardAfterApproach));
 
 // 7. 切回轨道模式：测试里直接点按钮（Pointer Lock 下用 evaluate 触发，模拟用户点按钮）
 await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="orbit"]').click());

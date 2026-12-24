@@ -56,6 +56,7 @@ async function main() {
     scene,
     camera,
     landmarks,
+    bounds,
     domElement: renderer.domElement,
     onSelect: (lm) => {
       card.open(lm);
