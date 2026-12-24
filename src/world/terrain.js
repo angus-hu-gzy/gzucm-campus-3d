@@ -54,14 +54,16 @@ export function buildTerrain(layout) {
   const group = new THREE.Group();
   group.name = 'terrain';
 
-  // 底托
-  const pad = new THREE.Mesh(
-    new THREE.PlaneGeometry(2000, 2000),
-    new THREE.MeshStandardMaterial({ color: themeColors.pad, roughness: 0.98 })
-  );
+  // 底托（外围大地面只接收阴影不投射；材质 polygonOffset 把深度微推离共面层，防摩尔纹）
+  const padMat = new THREE.MeshStandardMaterial({ color: themeColors.pad, roughness: 0.98 });
+  padMat.polygonOffset = true;
+  padMat.polygonOffsetFactor = 1;
+  padMat.polygonOffsetUnits = 1;
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), padMat);
   pad.rotation.x = -Math.PI / 2;
   pad.position.y = -0.02;
   pad.receiveShadow = true;
+  pad.castShadow = false;
   pad.userData.themeKey = 'pad';
   group.add(pad);
 
@@ -73,6 +75,27 @@ export function buildTerrain(layout) {
   for (const g of layout.greenZones || []) {
     const pts = g.pointsPx.map(([px, py]) => pxToWorld(px, py));
     group.add(polyGeometry(pts, 0.06, themeColors.green, 'green'));
+    // 药王山：2 层低多边形台地绿坡（向质心逐级内缩抬升，增强中部起伏；
+    // 占地不出绿地多边形，不侵占道路/同心园/博物馆）
+    if (g.id === 'green-yaowang') {
+      const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+      const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+      const tiers = [
+        { scale: 0.72, y: 0.06, h: 3.2 },
+        { scale: 0.45, y: 3.26, h: 3.0 },
+      ];
+      for (const t of tiers) {
+        const ring = pts.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * t.scale, cz + (z - cz) * t.scale));
+        const geo = new THREE.ExtrudeGeometry(new THREE.Shape(ring), { depth: t.h, bevelEnabled: false });
+        geo.rotateX(-Math.PI / 2); // 与 polyGeometry 同约定 (x,y)→(x,z)；挤出方向 → +Y
+        const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: themeColors.green, roughness: 0.95 }));
+        m.position.y = t.y;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.userData.themeKey = 'green';
+        group.add(m);
+      }
+    }
   }
 
   // 水系
@@ -85,6 +108,32 @@ export function buildTerrain(layout) {
   for (const p of layout.paths || []) {
     const pts = p.pointsPx.map(([px, py]) => pxToWorld(px, py));
     group.add(polyGeometry(ribbonGeometry(pts, pxToUnits(p.widthPx)), 0.14, themeColors.path, 'path'));
+  }
+
+  // 人行小桥（秀坎涌过河通道，简约白模：桥面 + 两侧栏杆，全部挂 themeKey）
+  for (const br of layout.bridges || []) {
+    const [x, z] = pxToWorld(br.centerPx[0], br.centerPx[1]);
+    const len = pxToUnits(br.lengthPx ?? 24);
+    const wid = pxToUnits(br.widthPx ?? 5);
+    const rot = (-(br.rotation ?? 0) * Math.PI) / 180;
+    const bg = new THREE.Group();
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(wid, 0.6, len), new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.9 }));
+    deck.position.y = 1.1;
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    deck.userData.themeKey = 'plaza';
+    bg.add(deck);
+    for (const sx of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.0, len * 0.98), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }));
+      rail.position.set(sx * (wid / 2 - 0.2), 1.95, 0); // 栏杆底 1.45 与桥面顶 1.4 离缝 0.05
+      rail.castShadow = true;
+      rail.userData.themeKey = 'railing';
+      bg.add(rail);
+    }
+    bg.position.set(x, 0, z);
+    bg.rotation.y = rot;
+    bg.userData = { kind: 'bridge', id: br.id };
+    group.add(bg);
   }
 
   return group;

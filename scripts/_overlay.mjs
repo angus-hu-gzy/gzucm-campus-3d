@@ -19,11 +19,15 @@ for (const g of layout.greenZones || []) svg.push(`<polygon points="${pts(g.poin
 for (const w of layout.water || []) svg.push(`<polyline points="${pts(w.pointsPx)}" fill="none" stroke="rgba(21,101,192,0.75)" stroke-width="${w.widthPx * Z}" stroke-linecap="round" stroke-linejoin="round"/>`);
 // 道路
 for (const p of layout.paths || []) svg.push(`<polyline points="${pts(p.pointsPx)}" fill="none" stroke="rgba(230,81,0,0.55)" stroke-width="${p.widthPx * Z}" stroke-linecap="round" stroke-linejoin="round"/>`);
-// 建筑（旋转矩形）
+// 建筑（有 footprintPx 画真实多边形，否则旋转矩形）
 for (const b of layout.buildings || []) {
-  const [cx, cy] = b.centerPx, [w, h] = b.sizePx;
-  svg.push(`<g transform="translate(${cx * Z},${cy * Z}) rotate(${b.rotation || 0})"><rect x="${-w / 2 * Z}" y="${-h / 2 * Z}" width="${w * Z}" height="${h * Z}" fill="rgba(156,39,176,0.18)" stroke="#8e24aa" stroke-width="${1.5 * Z}"/></g>`);
-  svg.push(`<circle cx="${cx * Z}" cy="${cy * Z}" r="${2 * Z}" fill="#8e24aa"/>`);
+  if (b.footprintPx) {
+    svg.push(`<polygon points="${pts(b.footprintPx)}" fill="rgba(156,39,176,0.18)" stroke="#8e24aa" stroke-width="${1.5 * Z}"/>`);
+  } else {
+    const [cx, cy] = b.centerPx, [w, h] = b.sizePx;
+    svg.push(`<g transform="translate(${cx * Z},${cy * Z}) rotate(${b.rotation || 0})"><rect x="${-w / 2 * Z}" y="${-h / 2 * Z}" width="${w * Z}" height="${h * Z}" fill="rgba(156,39,176,0.18)" stroke="#8e24aa" stroke-width="${1.5 * Z}"/></g>`);
+  }
+  svg.push(`<circle cx="${b.centerPx[0] * Z}" cy="${b.centerPx[1] * Z}" r="${2 * Z}" fill="#8e24aa"/>`);
 }
 // 地标
 for (const lm of landmarks.landmarks || []) {

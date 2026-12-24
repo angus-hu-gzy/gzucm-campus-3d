@@ -26,7 +26,7 @@ export function createScene(canvasParent) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -40,15 +40,16 @@ export function createScene(canvasParent) {
   sun.position.set(220, 300, 160);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 1200;
-  sun.shadow.camera.left = -420;
-  sun.shadow.camera.right = 420;
-  sun.shadow.camera.top = 420;
-  sun.shadow.camera.bottom = -420;
-  // bias 收紧 + normalBias 沿法线偏移采样，消除白模地面的斜向阴影摩尔纹（shadow acne）
-  sun.shadow.bias = -0.00012;
-  sun.shadow.normalBias = 0.9;
+  sun.shadow.camera.near = 50;
+  sun.shadow.camera.far = 900;
+  // 阴影视锥收紧到校园范围（±330 覆盖轮廓 + 边路），提高有效分辨率
+  sun.shadow.camera.left = -330;
+  sun.shadow.camera.right = 330;
+  sun.shadow.camera.top = 330;
+  sun.shadow.camera.bottom = -330;
+  // bias≈0 + normalBias 沿法线偏移采样：根治白模开阔地面的斜向阴影摩尔纹（shadow acne）
+  sun.shadow.bias = -0.00002;
+  sun.shadow.normalBias = 1.6;
   scene.add(sun);
 
   // 底托地面由 terrain.js 统一创建；这里不再放置占位平面

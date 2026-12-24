@@ -31,7 +31,9 @@ export function pxToWorld(px, py) {
   return [(px - MAP.originPx.x) * MAP.scale, (py - MAP.originPx.y) * MAP.scale];
 }
 
-/** 截图像素 → 经纬度 {lat, lng}（上北下南，经度向东增加、纬度向北增加） */
+/** 截图像素 → 经纬度 {lat, lng}（上北下南，经度向东增加、纬度向北增加）
+ *  注意：截图基准为 OSM 渲染像素（局部等距近似），纬度用中心纬度线性换算；
+ *  与标准 Mercator 瓦片有 ~4% 纬度尺度差，OSM polygon 对齐见 scripts/osm-footprints.mjs 的锚点配准。 */
 export function pxToLatLng(px, py) {
   return {
     lat: MAP.centerLat + (MAP.originPx.y - py) * DEG_PER_PX_LAT,

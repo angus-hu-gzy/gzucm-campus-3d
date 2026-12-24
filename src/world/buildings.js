@@ -32,7 +32,7 @@ function makeBlock({ width, depth, height, kind }) {
   g.add(body);
 
   const capH = Math.max(1.2, height * 0.05);
-  g.add(mesh(new THREE.BoxGeometry(width * 0.97, capH, depth * 0.97), mat('roof', 0xb9b2a4, { roughness: 0.9 }), { y: height + capH / 2, themeKey: 'roof' }));
+  g.add(mesh(new THREE.BoxGeometry(width * 0.97, capH, depth * 0.97), mat('roof', 0xb9b2a4, { roughness: 0.9 }), { y: height + capH / 2 + 0.12, themeKey: 'roof' }));
 
   g.add(mesh(new THREE.BoxGeometry(width * 1.04, 2.5, depth * 1.04), mat('base', 0xc9c3b6, { roughness: 0.95 }), { y: 1.25, themeKey: 'base', receive: true }));
 
@@ -42,6 +42,46 @@ function makeBlock({ width, depth, height, kind }) {
       const y = (height / floors) * i;
       g.add(mesh(new THREE.BoxGeometry(width * 1.005, Math.max(1.2, height * 0.045), depth * 1.005), mat('band', 0x9aa7ae, { roughness: 0.6, metalness: 0.1 }), { y, themeKey: 'band', cast: false }));
     }
+  }
+  return g;
+}
+
+/**
+ * OSM 真实轮廓体块（footprintPx）：ExtrudeGeometry 挤出主楼体 + 屋顶压条 + 基座。
+ * ring 为截图像素多边形（相对 centerPx），Shape 在 XY 平面建模后 rotateX(-90°) 落到 XZ，
+ * 注意 Shape y = 像素 y（向南），rotateX(-90°) 把 (x,y)→(x,z) 与 terrain.polyGeometry 同约定。
+ * 相邻构件按 landmark-modeling 规范留 0.12~0.2m 微间隙防 Z-fighting。
+ */
+function makeFootprintBlock({ ringPx, height, kind }) {
+  const g = new THREE.Group();
+  const kindKey = KIND_KEYS[kind] || 'default';
+  const pts = ringPx.map(([x, y]) => new THREE.Vector2(pxToUnits(x), pxToUnits(y)));
+  const shape = new THREE.Shape(pts);
+
+  const extrude = (depthY, scale = 1) => {
+    const s = scale === 1 ? shape : new THREE.Shape(pts.map((p) => new THREE.Vector2(p.x * scale, p.y * scale)));
+    const geo = new THREE.ExtrudeGeometry(s, { depth: depthY, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2); // (x,y)→(x,z)，挤出深度 → +Y
+    return geo;
+  };
+
+  // 主楼体
+  const body = mesh(extrude(height), mat(kindKey, 0xffffff), { themeKey: kindKey, receive: true });
+  g.add(body);
+  // 屋顶压条（内缩 3%，离缝 0.12m）
+  const capH = Math.max(1.2, height * 0.05);
+  const cap = mesh(extrude(capH, 0.97), mat('roof', 0xb9b2a4, { roughness: 0.9 }), { y: height + 0.12, themeKey: 'roof' });
+  g.add(cap);
+  // 基座（外扩 4%，顶面低于主楼体底 0.15m 防共面）
+  const base = mesh(extrude(2.3, 1.04), mat('base', 0xc9c3b6, { roughness: 0.95 }), { themeKey: 'base', receive: true });
+  base.position.y = -0.15;
+  g.add(base);
+  // 楼层窗带（内缩轮廓沿高度分布，用同 shape 挤出薄层外扩 0.5%）
+  const floors = Math.max(1, Math.floor(height / 12));
+  for (let i = 1; i < floors; i++) {
+    const bandH = Math.max(1.0, height * 0.04);
+    const band = mesh(extrude(bandH, 1.006), mat('band', 0x9aa7ae, { roughness: 0.6, metalness: 0.1 }), { y: (height / floors) * i, themeKey: 'band', cast: false });
+    g.add(band);
   }
   return g;
 }
@@ -228,7 +268,11 @@ export function buildBuildings(layout) {
     let block;
     if (b.kind === 'library') block = makeLibrary({ width, depth, height });
     else if (b.kind === 'museum') block = makeMuseum({ width, depth, height });
-    else block = makeBlock({ width, depth, height, kind: b.kind });
+    else if (b.footprintPx && b.footprintPx.length >= 3) {
+      // OSM 真实轮廓：ring 转为相对 centerPx 的偏移（buildings 组统一按 centerPx 定位）
+      const ring = b.footprintPx.map(([x, y]) => [x - b.centerPx[0], y - b.centerPx[1]]);
+      block = makeFootprintBlock({ ringPx: ring, height, kind: b.kind });
+    } else block = makeBlock({ width, depth, height, kind: b.kind });
     block.position.set(x, 0, z);
     block.rotation.y = (-(b.rotation ?? 0) * Math.PI) / 180;
     block.name = b.id;
