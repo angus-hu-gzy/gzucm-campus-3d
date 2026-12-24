@@ -44,7 +44,7 @@ export function createLandmarkRegistry({ scene, camera, landmarks, domElement, o
     });
     const marker = new THREE.Mesh(new THREE.OctahedronGeometry(5, 0), markerMat);
     marker.position.set(x, 22, z);
-    marker.userData = { landmarkId: lm.id };
+    marker.userData = { landmarkId: lm.id, themeKey: 'landmark' };
     marker.name = `landmark-${lm.id}`;
     group.add(marker);
 
@@ -52,7 +52,7 @@ export function createLandmarkRegistry({ scene, camera, landmarks, domElement, o
     const stemMat = new THREE.MeshStandardMaterial({ color: 0x2f6f63, roughness: 0.7 });
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 16, 6), stemMat);
     stem.position.set(x, 10, z);
-    stem.userData = { landmarkId: lm.id };
+    stem.userData = { landmarkId: lm.id, themeKey: 'landmark' };
     group.add(stem);
 
     // 地面光圈
@@ -60,6 +60,7 @@ export function createLandmarkRegistry({ scene, camera, landmarks, domElement, o
     const ring = new THREE.Mesh(new THREE.RingGeometry(7, 9, 24), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(x, 0.3, z);
+    ring.userData.themeKey = 'landmark';
     group.add(ring);
 
     // 悬浮标签

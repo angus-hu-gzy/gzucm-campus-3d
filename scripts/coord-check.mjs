@@ -1,6 +1,7 @@
 // 校验正射基准下的坐标换算（coord.js）。
 // 用法: node scripts/coord-check.mjs
 import * as THREE from 'three';
+import fs from 'node:fs';
 import { MAP, pxToWorld, pxToLatLng, latLngToPx, oldPxToWorld } from '../src/utils/coord.js';
 
 let fail = 0;
@@ -37,10 +38,31 @@ expect(north.lat > c.lat && Math.abs(north.lng - c.lng) < 1e-6, `北邻纬度增
 const [rx, ry] = latLngToPx(pxToLatLng(640, 305).lat, pxToLatLng(640, 305).lng);
 expect(Math.abs(rx - 640) < 1e-6 && Math.abs(ry - 305) < 1e-6, `像素→经纬度→像素 往返 ${rx.toFixed(2)}, ${ry.toFixed(2)}`);
 
-// 6. 校园相对方位（OSM z17 正射图读数）：图书馆在博物馆东偏北，河道在博物馆东侧
-const lib = pxToWorld(640, 305);
-const mus = pxToWorld(560, 330);
+// 6. 校园相对方位（OSM z17 正射图逐点读数，已与需求方确认）：图书馆在博物馆东偏北，河道在博物馆东侧
+const layout = JSON.parse(fs.readFileSync(new URL('../public/data/layout.json', import.meta.url), 'utf8'));
+const landmarksData = JSON.parse(fs.readFileSync(new URL('../public/data/landmarks.json', import.meta.url), 'utf8'));
+const libLm = landmarksData.landmarks.find((l) => l.id === 'library');
+const musLm = landmarksData.landmarks.find((l) => l.id === 'museum');
+const lib = pxToWorld(...libLm.positionPx);
+const mus = pxToWorld(...musLm.positionPx);
 expect(lib[0] > mus[0] && lib[1] < mus[1], `图书馆相对博物馆：东(+X)、偏北(-Z)  ${lib.map(v=>v.toFixed(1))} vs ${mus.map(v=>v.toFixed(1))}`);
+
+// 6b. 地标与楼群数据一致（图书馆/博物馆 positionPx == layout 对应建筑 centerPx）
+const libB = layout.buildings.find((b) => b.id === 'b-library');
+const musB = layout.buildings.find((b) => b.id === 'b-museum');
+expect(libB.centerPx[0] === libLm.positionPx[0] && libB.centerPx[1] === libLm.positionPx[1], '图书馆地标与建筑坐标一致');
+expect(musB.centerPx[0] === musLm.positionPx[0] && musB.centerPx[1] === musLm.positionPx[1], '博物馆地标与建筑坐标一致');
+
+// 6c. 校园轮廓不含校外运动场（东体育场/西南操场/南操场中心都在轮廓外）
+import { pointInPolygon } from '../src/utils/coord.js';
+const outlineWorld = layout.campus.outlinePx.map((p) => pxToWorld(p[0], p[1]));
+const offCampus = [[900, 340], [400, 515], [790, 595]];
+const allOut = offCampus.every(([px, py]) => { const [x, z] = pxToWorld(px, py); return !pointInPolygon(x, z, outlineWorld); });
+expect(allOut, '3 个校外运动场中心均在校园轮廓外');
+const inCampus = [[566, 330], [643, 310], [500, 285], [630, 470]];
+const allIn = inCampus.every(([px, py]) => { const [x, z] = pxToWorld(px, py); return pointInPolygon(x, z, outlineWorld); });
+expect(allIn, '博物馆/图书馆/药王山/国际学院均在校园轮廓内');
+expect((layout.tracks || []).length === 0, 'layout.tracks 为空（运动场不在校园内）');
 
 // 7. 建筑旋转：rotation 顺时针 30° → world rotation.y = -30° → 局部 +X 朝东偏南
 const rot = 30;
