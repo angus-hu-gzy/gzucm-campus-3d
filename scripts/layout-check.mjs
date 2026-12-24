@@ -5,8 +5,8 @@ import { pointInPolygon } from '../src/utils/coord.js';
 
 const layout = JSON.parse(fs.readFileSync(new URL('../public/data/layout.json', import.meta.url), 'utf8'));
 
-// 刻意连体/相邻成组的教学楼A栋组（组内允许相交）
-const CONNECTED_GROUPS = [['b-jiaoxue', 'b-weiming1', 'b-weiming2']];
+// 刻意连体/相邻成组的教学楼A栋组（组内允许相交；含西侧两栋 C 形未名楼与东北翼楼）
+const CONNECTED_GROUPS = [['b-jiaoxue', 'b-weiming1', 'b-weiming2', 'b-weiming3']];
 const groupOf = (id) => CONNECTED_GROUPS.findIndex((g) => g.includes(id));
 
 /** 旋转矩形四角（px 坐标；rotation 顺时针，py 向下，与屏幕一致） */

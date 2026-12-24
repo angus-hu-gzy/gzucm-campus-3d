@@ -76,7 +76,7 @@
     { "id": "b-yaoke2", "label": "药科楼2号楼", "centerPx": [412, 175], "sizePx": [60, 20], "height": 36, "rotation": 0, "kind": "teaching" },
     { "id": "b-yaoke3", "label": "药科楼3号楼", "centerPx": [408, 201], "sizePx": [88, 16], "height": 36, "rotation": 0, "kind": "teaching" },
     { "id": "b-gongke", "label": "工科楼", "centerPx": [572, 118], "sizePx": [80, 36], "height": 40, "rotation": 20, "kind": "teaching" },
-    { "id": "b-jiaoxue", "label": "教学楼A栋", "centerPx": [560, 245], "sizePx": [70, 36], "height": 36, "rotation": 20, "kind": "teaching" },
+    { "id": "b-jiaoxue", "label": "教学楼A栋", "centerPx": [546, 236], "sizePx": [32, 60], "height": 36, "rotation": 22, "kind": "teaching" },
     { "id": "b-jiepo", "label": "解剖楼", "centerPx": [352, 230], "sizePx": [62, 22], "height": 34, "rotation": 0, "kind": "teaching" },
     { "id": "b-jichu", "label": "基础楼", "centerPx": [382, 260], "sizePx": [44, 22], "height": 34, "rotation": 0, "kind": "teaching" },
     { "id": "b-renwen", "label": "人文楼", "centerPx": [340, 284], "sizePx": [32, 20], "height": 34, "rotation": 0, "kind": "teaching" },
@@ -88,7 +88,8 @@
     { "id": "b-guoji", "label": "国际楼", "centerPx": [622, 424], "sizePx": [36, 22], "height": 32, "rotation": 20, "kind": "teaching" },
     { "id": "b-guojixueyuan", "label": "国际学院", "centerPx": [618, 478], "sizePx": [48, 36], "height": 36, "rotation": 20, "kind": "teaching" },
     { "id": "b-dahuitang", "label": "大会堂", "centerPx": [518, 398], "sizePx": [54, 38], "height": 30, "rotation": 10, "kind": "teaching" },
-    { "id": "b-weiming1", "label": "教学楼（图上未标注）", "centerPx": [512, 210], "sizePx": [44, 22], "height": 34, "rotation": 20, "kind": "teaching", "confidence": "estimated" },
-    { "id": "b-weiming2", "label": "教学楼（图上未标注）", "centerPx": [525, 185], "sizePx": [40, 20], "height": 34, "rotation": 20, "kind": "teaching", "confidence": "estimated" }
+    { "id": "b-weiming1", "label": "教学楼（图上未标注）", "centerPx": [493, 245], "sizePx": [50, 30], "height": 34, "rotation": 0, "kind": "teaching", "confidence": "estimated" },
+    { "id": "b-weiming2", "label": "教学楼（图上未标注）", "centerPx": [556, 180], "sizePx": [28, 42], "height": 34, "rotation": 22, "kind": "teaching", "confidence": "estimated" },
+    { "id": "b-weiming3", "label": "教学楼（图上未标注）", "centerPx": [497, 169], "sizePx": [50, 32], "height": 34, "rotation": 0, "kind": "teaching", "confidence": "estimated" }
   ]
 }
