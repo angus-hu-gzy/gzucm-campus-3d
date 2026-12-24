@@ -283,6 +283,47 @@ await page.evaluate(() => document.querySelector('#minimap .mm-toggle').click())
 check('小地图可收起', await page.evaluate(() => document.getElementById('minimap').classList.contains('is-collapsed')));
 await page.evaluate(() => document.querySelector('#minimap .mm-toggle').click());
 
+// 9b. 搜索"医工楼"→ 下拉匹配 → Enter 飞行聚焦 + 高亮 + 名称浮标
+await page.locator('#search-box .sb-input').fill('医工楼');
+await page.waitForTimeout(200);
+const searchState = await page.evaluate(() => window.__GZUCM__.search.getState());
+check('搜索医工楼有匹配', searchState.open && searchState.count >= 1 && searchState.names[0] === '医工楼', JSON.stringify(searchState));
+await page.keyboard.press('Enter');
+await page.waitForTimeout(1400); // 飞行 700ms + 高亮挂载 750ms
+const focusState = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const bd = g.bounds['b-gongke'];
+  const cx = (bd.min[0] + bd.max[0]) / 2;
+  const cz = (bd.min[2] + bd.max[2]) / 2;
+  const camDist = Math.hypot(g.camera.position.x - cx, g.camera.position.z - cz);
+  return {
+    camDist,
+    tip: document.getElementById('building-tip').textContent,
+    tipShown: document.getElementById('building-tip').style.display !== 'none',
+    mode: g.modes.mode,
+  };
+});
+check('搜索飞行聚焦医工楼+高亮', focusState.camDist < 260 && focusState.tip === '医工楼' && focusState.tipShown && focusState.mode === 'orbit', JSON.stringify(focusState));
+
+// 9c. 回到全景：复位到初始鸟瞰机位并清除高亮/卡片
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-action="overview"]').click());
+await page.waitForTimeout(2000); // 平滑飞行阻尼到位
+const overviewState = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const p = g.camera.position;
+  const initDist = Math.hypot(120, 300, 280);
+  return {
+    dist: +Math.hypot(p.x, p.y, p.z).toFixed(1),
+    initDist: +initDist.toFixed(1),
+    y: +p.y.toFixed(1),
+    tipHidden: document.getElementById('building-tip').style.display === 'none',
+    cardClosed: !document.getElementById('landmark-card').classList.contains('is-open'),
+    hoverCleared: g.buildingHover.hoveredId === null,
+    mode: g.modes.mode,
+  };
+});
+check('回到全景复位+清高亮', Math.abs(overviewState.dist - overviewState.initDist) < 40 && overviewState.y > 250 && overviewState.tipHidden && overviewState.cardClosed && overviewState.hoverCleared && overviewState.mode === 'orbit', JSON.stringify(overviewState));
+
 // 10. 手机视口可打开
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(400);
@@ -295,6 +336,7 @@ const mobileLayout = await page.evaluate(() => {
   const hud = rect('.hud-title');
   const topbar = rect('#topbar');
   const list = rect('#landmark-list');
+  const search = rect('#search-box');
   const mm = document.getElementById('minimap');
   const mmRect = mm.getBoundingClientRect();
   return {
@@ -302,12 +344,14 @@ const mobileLayout = await page.evaluate(() => {
     hudTopbarOverlap: overlap(hud, topbar),
     hudListOverlap: overlap(hud, list),
     topbarListOverlap: overlap(topbar, list),
+    searchOverlaps: overlap(search, hud) || overlap(search, topbar) || overlap(search, list),
+    searchInScreen: search.right <= window.innerWidth + 1 && search.left >= -1,
     topbarInScreen: topbar.right <= window.innerWidth + 1 && topbar.left >= -1,
     listInScreen: list.right <= window.innerWidth + 1,
     mmSmall: mm.classList.contains('is-collapsed') || mmRect.width <= 160,
   };
 });
-check('小屏无横向溢出/控件不重叠', mobileLayout.noHScroll && !mobileLayout.hudTopbarOverlap && !mobileLayout.hudListOverlap && !mobileLayout.topbarListOverlap && mobileLayout.topbarInScreen && mobileLayout.listInScreen, JSON.stringify(mobileLayout));
+check('小屏无横向溢出/控件不重叠', mobileLayout.noHScroll && !mobileLayout.hudTopbarOverlap && !mobileLayout.hudListOverlap && !mobileLayout.topbarListOverlap && !mobileLayout.searchOverlaps && mobileLayout.searchInScreen && mobileLayout.topbarInScreen && mobileLayout.listInScreen, JSON.stringify(mobileLayout));
 check('小屏小地图收起或缩小', mobileLayout.mmSmall, JSON.stringify({ mmSmall: mobileLayout.mmSmall }));
 
 // 10c. 小屏卡片居底且不与列表重叠

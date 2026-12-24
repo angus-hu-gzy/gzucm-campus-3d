@@ -14,6 +14,7 @@ import { createMinimap } from './ui/minimap.js';
 import { createTopbar } from './ui/topbar.js';
 import { createBuildingHover } from './ui/buildingHover.js';
 import { createHintbar } from './ui/hintbar.js';
+import { createSearch } from './ui/search.js';
 import { createThemeController } from './theme/controller.js';
 import { THEMES } from './theme/themes.js';
 
@@ -100,6 +101,71 @@ async function main() {
   const hintbar = createHintbar();
   hintbar.setMode('orbit');
 
+  const switchToOrbit = () => {
+    if (modes.mode === 'walk') {
+      modes.setMode('orbit');
+      registry.setInteractive(true);
+      buildingHover.setInteractive(true);
+      hintbar.setMode('orbit');
+      topbar.setMode('orbit');
+    }
+  };
+
+  // 搜索选中核心地标：复用列表选中逻辑
+  const selectLandmark = (lm) => {
+    switchToOrbit();
+    card.open(lm);
+    list.setActive(lm.id);
+    registry.highlight(lm.id);
+    buildingHover.clear();
+    fly(lm);
+  };
+  // 搜索选中普通建筑：按包围盒飞行聚焦 + 高亮 + 名称浮标
+  const focusBuilding = (b) => {
+    switchToOrbit();
+    card.close();
+    list.setActive(null);
+    registry.highlight(null);
+    const bd = bounds[b.id];
+    if (bd) {
+      const cx = (bd.min[0] + bd.max[0]) / 2;
+      const cy = (bd.min[1] + bd.max[1]) / 2;
+      const cz = (bd.min[2] + bd.max[2]) / 2;
+      const span = Math.max(bd.max[0] - bd.min[0], bd.max[1] - bd.min[1], bd.max[2] - bd.min[2]);
+      modes.orbit.setView({ targetPosition: [cx, cy * 0.6, cz], distance: Math.max(span * 1.6, 90), azimuth: Math.PI * 0.22, polar: 0.85 }, false);
+    }
+    // 高亮延后到飞行大致到位再挂（浮标投影位置更准）
+    setTimeout(() => buildingHover.focusBuilding(b.id, camera, renderer.domElement), 750);
+  };
+
+  const search = createSearch({
+    landmarks,
+    layout,
+    onPickLandmark: selectLandmark,
+    onPickBuilding: focusBuilding,
+  });
+
+  // 回到全景：初始鸟瞰机位（与 createScene 初始相机一致），清除所有高亮/卡片
+  const goOverview = () => {
+    switchToOrbit();
+    card.close();
+    list.setActive(null);
+    registry.highlight(null);
+    buildingHover.clear();
+    search.close();
+    // 初始相机 (120,300,280) 看 (0,0,0)：反推球坐标
+    const dist = Math.hypot(120, 300, 280);
+    modes.orbit.setView(
+      {
+        targetPosition: [0, 0, 0],
+        distance: dist,
+        azimuth: Math.atan2(120, 280),
+        polar: Math.acos(300 / dist),
+      },
+      false
+    );
+  };
+
   const topbar = createTopbar({
     onModeChange: (id) => {
       modes.setMode(id);
@@ -112,6 +178,7 @@ async function main() {
       themes.apply(id);
       topbar.setTheme(id);
     },
+    onOverview: goOverview,
   });
   topbar.setMode('orbit');
   topbar.setTheme('blueprint');
@@ -150,7 +217,7 @@ async function main() {
   }
   requestAnimationFrame(animate);
 
-  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar };
+  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar, search, goOverview };
 }
 
 main().catch((err) => {

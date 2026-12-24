@@ -16,7 +16,8 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         // three 引擎单独分包（FR-6.2 / plan M6）：业务代码与引擎缓存分离
-        advancedChunks: {
+        // Vite 8 / rolldown 推荐 codeSplitting 写法（advancedChunks 已弃用）
+        codeSplitting: {
           groups: [
             { name: 'three', test: /node_modules[\\/]three/ },
           ],

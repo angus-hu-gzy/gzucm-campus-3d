@@ -9,7 +9,7 @@ export function createList(landmarks, { onSelect } = {}) {
       #landmark-list {
         position: fixed;
         left: 18px;
-        top: 84px;
+        top: 128px;
         z-index: 15;
         display: flex;
         flex-direction: column;
@@ -56,7 +56,7 @@ export function createList(landmarks, { onSelect } = {}) {
         #landmark-list {
           left: 10px;
           right: 10px;
-          top: 104px;
+          top: 138px;
           width: auto;
           flex-direction: row;
           gap: 6px;

@@ -114,6 +114,24 @@ export function createBuildingHover({ camera, domElement, buildings }) {
     },
     /** 主动拾取某屏幕点下的建筑（测试/调试用，走与悬停一致的射线） */
     pickAt,
+    /** 搜索跳转等程序化聚焦：高亮某建筑并显示名称浮标（贴建筑屏幕投影位置） */
+    focusBuilding(id, camera, rendererDom) {
+      clear();
+      const group = buildings.children.find((c) => c.name === id);
+      if (!group) return false;
+      hovered = group;
+      highlight(group);
+      tip.textContent = group.userData.label || group.name;
+      tip.style.display = 'block';
+      // 浮标位置：建筑包围盒中心投影到屏幕
+      const box = new THREE.Box3().setFromObject(group);
+      const c = box.getCenter(new THREE.Vector3()).project(camera);
+      const x = Math.min(Math.max(((c.x + 1) / 2) * window.innerWidth, 8), window.innerWidth - (tip.offsetWidth || 80) - 8);
+      const y = Math.max(((1 - c.y) / 2) * window.innerHeight - 30, 8);
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+      return true;
+    },
     clear,
   };
 }

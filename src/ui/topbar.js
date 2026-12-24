@@ -1,7 +1,7 @@
 /**
  * 顶部栏：标题、模式切换（轨道/第一人称）、主题切换（白模/写实/卡通）。
  */
-export function createTopbar({ onModeChange, onThemeChange } = {}) {
+export function createTopbar({ onModeChange, onThemeChange, onOverview } = {}) {
   const root = document.createElement('div');
   root.id = 'topbar';
   root.innerHTML = `
@@ -107,6 +107,18 @@ export function createTopbar({ onModeChange, onThemeChange } = {}) {
     themeBtns.set(def.id, b);
   }
 
+  // 回到全景（一键复位到初始鸟瞰机位）
+  const overviewGroup = document.createElement('div');
+  overviewGroup.className = 'tb-group';
+  const overviewBtn = document.createElement('button');
+  overviewBtn.type = 'button';
+  overviewBtn.className = 'tb-btn';
+  overviewBtn.dataset.action = 'overview';
+  overviewBtn.textContent = '回到全景';
+  overviewBtn.addEventListener('click', () => onOverview?.());
+  overviewGroup.appendChild(overviewBtn);
+
+  root.appendChild(overviewGroup);
   root.appendChild(modeGroup);
   root.appendChild(themeGroup);
   document.body.appendChild(root);
