@@ -11,6 +11,8 @@ import { flyToLandmark } from './landmarks/flyTo.js';
 import { createList } from './ui/list.js';
 import { createMinimap } from './ui/minimap.js';
 import { createTopbar } from './ui/topbar.js';
+import { createBuildingHover } from './ui/buildingHover.js';
+import { createHintbar } from './ui/hintbar.js';
 import { createThemeController } from './theme/controller.js';
 import { THEMES } from './theme/themes.js';
 
@@ -93,10 +95,16 @@ async function main() {
     },
   });
 
+  const buildingHover = createBuildingHover({ camera, domElement: renderer.domElement, buildings });
+  const hintbar = createHintbar();
+  hintbar.setMode('orbit');
+
   const topbar = createTopbar({
     onModeChange: (id) => {
       modes.setMode(id);
       registry.setInteractive(id === 'orbit');
+      buildingHover.setInteractive(id === 'orbit');
+      hintbar.setMode(id);
       topbar.setMode(id);
     },
     onThemeChange: (id) => {
@@ -128,7 +136,7 @@ async function main() {
   }
   requestAnimationFrame(animate);
 
-  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds };
+  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar };
 }
 
 main().catch((err) => {

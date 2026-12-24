@@ -1,0 +1,119 @@
+/**
+ * 普通建筑悬停识别（轨道模式）：
+ *  - 鼠标悬停到 layout 建筑上时轻微提亮该楼材质（emissive），并在鼠标旁显示名称浮标；
+ *  - 移开后恢复原材质；默认不常驻任何标签，保持画面干净。
+ *  - 第一人称模式下禁用（鼠标用于视角）。
+ */
+import * as THREE from 'three';
+
+export function createBuildingHover({ camera, domElement, buildings }) {
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let interactive = true;
+  let hovered = null; // 当前悬停的建筑 Group
+  const saved = []; // [{ material, emissive, intensity }]
+
+  const tip = document.createElement('div');
+  tip.id = 'building-tip';
+  tip.style.cssText = `
+    position: fixed;
+    z-index: 16;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.94);
+    color: #1f3a34;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    box-shadow: 0 2px 8px rgba(0,0,0,.14);
+    border: 1px solid rgba(47,111,99,.35);
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+    display: none;
+  `;
+  document.body.appendChild(tip);
+
+  function highlight(group) {
+    group.traverse((obj) => {
+      if (!obj.isMesh || !obj.material || !obj.material.emissive) return;
+      saved.push({ material: obj.material, emissive: obj.material.emissive.getHex(), intensity: obj.material.emissiveIntensity });
+      obj.material.emissive.setHex(0x2f6f63);
+      obj.material.emissiveIntensity = 0.22;
+    });
+  }
+  function restore() {
+    for (const s of saved) {
+      s.material.emissive.setHex(s.emissive);
+      s.material.emissiveIntensity = s.intensity;
+    }
+    saved.length = 0;
+  }
+
+  function clear() {
+    if (hovered) restore();
+    hovered = null;
+    tip.style.display = 'none';
+    domElement.style.cursor = '';
+  }
+
+  function pickAt(clientX, clientY) {
+    pointer.x = (clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(buildings.children, true);
+    if (!hits.length) return null;
+    let o = hits[0].object;
+    while (o && o.parent !== buildings) o = o.parent;
+    return o && o.userData?.kind === 'building' ? o : null;
+  }
+
+  function onPointerMove(e) {
+    if (!interactive) return;
+    if (e.buttons !== 0) { clear(); return; } // 拖拽旋转/平移时不做悬停
+    const group = pickAt(e.clientX, e.clientY);
+    if (group !== hovered) {
+      if (hovered) restore();
+      hovered = group;
+      if (hovered) {
+        highlight(hovered);
+        tip.textContent = hovered.userData.label || hovered.name;
+        tip.style.display = 'block';
+        domElement.style.cursor = 'pointer';
+      } else {
+        tip.style.display = 'none';
+        domElement.style.cursor = '';
+      }
+    }
+    if (hovered) {
+      const pad = 14;
+      const w = tip.offsetWidth || 80;
+      const x = Math.min(e.clientX + pad, window.innerWidth - w - 8);
+      const y = Math.max(e.clientY - 30, 8);
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+    }
+  }
+
+  function onPointerLeave() {
+    clear();
+  }
+
+  domElement.addEventListener('pointermove', onPointerMove);
+  domElement.addEventListener('pointerleave', onPointerLeave);
+
+  return {
+    tip,
+    /** 轨道模式开启悬停；第一人称关闭并清除高亮 */
+    setInteractive(v) {
+      interactive = v;
+      if (!v) clear();
+    },
+    get hoveredId() {
+      return hovered?.name || null;
+    },
+    /** 主动拾取某屏幕点下的建筑（测试/调试用，走与悬停一致的射线） */
+    pickAt,
+    clear,
+  };
+}

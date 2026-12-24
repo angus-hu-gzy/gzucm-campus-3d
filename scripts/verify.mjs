@@ -50,8 +50,9 @@ await page.waitForTimeout(300);
 check('点击列表弹出卡片', await page.evaluate(() => document.getElementById('landmark-card').classList.contains('is-open')));
 check('卡片标题正确', (await page.locator('#landmark-card h2').textContent()) === '图书馆');
 
-// 3. 切第一人称 → 相机位置变化（按 W）
-await page.locator('#topbar .tb-btn[data-mode="walk"]').click();
+// 3. 切第一人称 → 相机位置变化（按 W）。用 evaluate 点击按钮：headless 下 locator 真实点击
+//    会触发 canvas requestPointerLock 且指针捕获使后续 locator 点击被拦截。
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="walk"]').click());
 await page.waitForTimeout(200);
 const before = await page.evaluate(() => window.__GZUCM__.camera.position.toArray());
 await page.keyboard.down('KeyW');
@@ -117,18 +118,90 @@ check('走近地标自动弹卡片', approachTitle === '广东中医药博物馆
 await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="orbit"]').click());
 await page.waitForTimeout(100);
 check('可切回轨道模式', (await page.evaluate(() => window.__GZUCM__.modes.mode)) === 'orbit');
+// headless 下切 walk 时 requestPointerLock 会成功且不会自动释放；显式退出，避免后续鼠标事件被锁定劫持
+await page.evaluate(() => document.exitPointerLock?.());
+await page.waitForTimeout(200);
 
-// 8. 主题切换
-await page.locator('#topbar .tb-btn[data-theme="cartoon"]').click();
+// 7b. 操作提示条随模式切换（第一人称文案 → 轨道文案）
+const walkHint = await page.evaluate(() => {
+  document.querySelector('#topbar .tb-btn[data-mode="walk"]').click();
+  const hb = window.__GZUCM__.hintbar;
+  return { mode: hb.root.dataset.mode, text: hb.text, visible: hb.visible };
+});
+check('第一人称操作提示正确', walkHint.mode === 'walk' && walkHint.visible && walkHint.text.includes('WASD') && walkHint.text.includes('锁定视角'), JSON.stringify(walkHint));
+await page.evaluate(() => document.exitPointerLock?.());
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="orbit"]').click());
+const orbitHint = await page.evaluate(() => {
+  const hb = window.__GZUCM__.hintbar;
+  return { mode: hb.root.dataset.mode, text: hb.text, visible: hb.visible };
+});
+check('轨道操作提示正确', orbitHint.mode === 'orbit' && orbitHint.visible && orbitHint.text.includes('滚轮缩放') && orbitHint.text.includes('悬停建筑'), JSON.stringify(orbitHint));
+
+// 7c. 悬停普通建筑显示名称浮标：对大会堂 AABB 内采样点做投影+射线自检（pickAt 与悬停同一条射线），
+//     找到确实命中大会堂的屏幕点后 mousemove，验证浮标；相机阻尼未到位时轮询重试。
+await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const bd = g.bounds['b-dahuitang'];
+  const cx = (bd.min[0] + bd.max[0]) / 2;
+  const cz = (bd.min[2] + bd.max[2]) / 2;
+  g.modes.setOrbitView({ targetPosition: [cx, 10, cz], distance: 150, azimuth: Math.PI * 0.9, polar: 0.9 }, true);
+});
+let hoverState = {};
+let hoverPt = null;
+for (let i = 0; i < 30; i++) {
+  await page.waitForTimeout(400);
+  const pt = await page.evaluate(() => {
+    const g = window.__GZUCM__;
+    const bd = g.bounds['b-dahuitang'];
+    const cx = (bd.min[0] + bd.max[0]) / 2;
+    const cz = (bd.min[2] + bd.max[2]) / 2;
+    const sx = bd.max[0] - bd.min[0];
+    const sz = bd.max[2] - bd.min[2];
+    // 屋顶面采样：中心 + 内外偏移，找 pickAt 确认命中大会堂的点
+    for (const [fx, fz] of [[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15], [0.25, 0.1], [-0.25, -0.1]]) {
+      const v = g.camera.position.clone().set(cx + fx * sx, bd.max[1] * 0.95, cz + fz * sz).project(g.camera);
+      const x = ((v.x + 1) / 2) * window.innerWidth;
+      const y = ((1 - v.y) / 2) * window.innerHeight;
+      if (x < 40 || x > window.innerWidth - 40 || y < 60 || y > window.innerHeight - 60) continue;
+      if (g.buildingHover.pickAt(x, y)?.name === 'b-dahuitang') return { x, y };
+    }
+    return null;
+  });
+  if (!pt) continue;
+  hoverPt = pt;
+  await page.mouse.move(pt.x + 2, pt.y + 2);
+  await page.mouse.move(pt.x, pt.y);
+  await page.waitForTimeout(200);
+  hoverState = await page.evaluate(() => ({
+    hoveredId: window.__GZUCM__.buildingHover.hoveredId,
+    tipShown: document.getElementById('building-tip').style.display !== 'none',
+    tipText: document.getElementById('building-tip').textContent,
+    lock: !!document.pointerLockElement,
+    cam: window.__GZUCM__.camera.position.toArray().map((n) => +n.toFixed(1)),
+  }));
+  if (hoverState.hoveredId === 'b-dahuitang') break;
+}
+check('悬停建筑显示名称', hoverState.hoveredId === 'b-dahuitang' && hoverState.tipShown && hoverState.tipText === '大会堂', JSON.stringify({ pt: hoverPt, ...hoverState }));
+await page.mouse.move(10, 500);
+await page.mouse.move(12, 502);
+await page.waitForTimeout(300);
+const hoverCleared = await page.evaluate(() => ({
+  cleared: window.__GZUCM__.buildingHover.hoveredId === null && document.getElementById('building-tip').style.display === 'none',
+  lock: !!document.pointerLockElement,
+}));
+check('移开后恢复', hoverCleared.cleared, JSON.stringify(hoverCleared));
+
+// 8. 主题切换（用 evaluate 点击，避免 Pointer Lock/指针捕获拦截 locator 点击）
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-theme="cartoon"]').click());
 await page.waitForTimeout(150);
 const bg = await page.evaluate(() => window.__GZUCM__.scene.background.getHexString());
 check('主题切换生效', bg === 'bde4ff', `bg=${bg}`);
-await page.locator('#topbar .tb-btn[data-theme="blueprint"]').click();
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-theme="blueprint"]').click());
 
 // 9. 小地图可收起
-await page.locator('#minimap .mm-toggle').click();
+await page.evaluate(() => document.querySelector('#minimap .mm-toggle').click());
 check('小地图可收起', await page.evaluate(() => document.getElementById('minimap').classList.contains('is-collapsed')));
-await page.locator('#minimap .mm-toggle').click();
+await page.evaluate(() => document.querySelector('#minimap .mm-toggle').click());
 
 // 10. 手机视口可打开
 await page.setViewportSize({ width: 390, height: 844 });

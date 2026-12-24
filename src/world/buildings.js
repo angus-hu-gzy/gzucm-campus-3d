@@ -56,8 +56,8 @@ function makeLibrary({ width, depth, height }) {
   const stepMat = mat('base', 0xc9c3b6, { roughness: 0.95 });
   const frameMat = mat('steel', 0xdde5e2, { roughness: 0.5, metalness: 0.3 });
 
-  // 基座
-  g.add(mesh(new THREE.BoxGeometry(width * 1.06, 2.2, depth * 1.06), stepMat, { y: 1.1, themeKey: 'base', receive: true }));
+  // 基座（不外扩过多：东侧临水）
+  g.add(mesh(new THREE.BoxGeometry(width * 1.02, 2.2, depth * 1.02), stepMat, { y: 1.1, themeKey: 'base', receive: true }));
 
   const wingW = width * 0.27;
   const wingH = height * 0.62;
@@ -104,9 +104,9 @@ function makeLibrary({ width, depth, height }) {
   for (const k of [-1, 1]) {
     g.add(mesh(new THREE.BoxGeometry(0.45, 4.4, hallD * 0.95), frameMat, { x: k * hallW * 0.5, y: hallH + 4.0, themeKey: 'steel', cast: false }));
   }
-  // 入口前台阶 + 广场
-  g.add(mesh(new THREE.BoxGeometry(hallW * 1.6, 1.6, 6), stepMat, { y: 0.8, z: hallD / 2 + 4, themeKey: 'base', receive: true }));
-  g.add(mesh(new THREE.BoxGeometry(width * 1.25, 0.5, 10), mat('plaza', 0xdfe3e1, { roughness: 0.95 }), { y: 0.25, z: depth * 0.5 + 8, themeKey: 'plaza', receive: true }));
+  // 入口前台阶 + 广场（收窄：东侧临秀坎涌湖面，广场不外扩出基座范围，避免压河）
+  g.add(mesh(new THREE.BoxGeometry(hallW * 1.4, 1.6, 5), stepMat, { y: 0.8, z: hallD / 2 + 3.2, themeKey: 'base', receive: true }));
+  g.add(mesh(new THREE.BoxGeometry(width * 0.92, 0.5, 6), mat('plaza', 0xdfe3e1, { roughness: 0.95 }), { y: 0.25, z: depth * 0.5 + 3.5, themeKey: 'plaza', receive: true }));
   return g;
 }
 
