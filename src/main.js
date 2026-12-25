@@ -14,6 +14,7 @@ import { createMinimap } from './ui/minimap.js';
 import { createTopbar } from './ui/topbar.js';
 import { createBuildingHover } from './ui/buildingHover.js';
 import { createHintbar } from './ui/hintbar.js';
+import { createTouchControls } from './ui/touchControls.js';
 import { createSearch } from './ui/search.js';
 import { createThemeController } from './theme/controller.js';
 import { THEMES } from './theme/themes.js';
@@ -114,6 +115,11 @@ async function main() {
   const hintbar = createHintbar();
   hintbar.setMode('orbit');
 
+  // 移动端第一人称虚拟摇杆（V2-3）：向量直接喂给 walk，与 WASD 共用速度/碰撞/边界/走近
+  const touchControls = createTouchControls({
+    onVector: (x, z) => modes.walk.setMoveVector(x, z),
+  });
+
   const switchToOrbit = () => {
     if (modes.mode === 'walk') {
       modes.setMode('orbit');
@@ -121,6 +127,7 @@ async function main() {
       buildingHover.setInteractive(true);
       hintbar.setMode('orbit');
       topbar.setMode('orbit');
+      touchControls.setMode('orbit'); // 隐藏摇杆并复位向量
     }
   };
 
@@ -158,9 +165,10 @@ async function main() {
     onPickBuilding: focusBuilding,
   });
 
-  // 回到全景：初始鸟瞰机位（与 createScene 初始相机一致），清除所有高亮/卡片
+  // 回到全景：初始鸟瞰机位（与 createScene 初始相机一致），清除所有高亮/卡片/摇杆
   const goOverview = () => {
     switchToOrbit();
+    touchControls.hide();
     card.close();
     list.setActive(null);
     registry.highlight(null);
@@ -186,6 +194,7 @@ async function main() {
       buildingHover.setInteractive(id === 'orbit');
       hintbar.setMode(id);
       topbar.setMode(id);
+      touchControls.setMode(id);
     },
     onThemeChange: (id) => {
       themes.apply(id);
@@ -230,7 +239,7 @@ async function main() {
   }
   requestAnimationFrame(animate);
 
-  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar, search, goOverview };
+  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar, search, goOverview, touchControls };
 }
 
 main().catch((err) => {

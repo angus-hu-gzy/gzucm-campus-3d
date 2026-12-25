@@ -21,7 +21,7 @@
 ```bash
 npm.cmd install
 npm.cmd run dev        # 本地开发 http://127.0.0.1:5173/
-npm.cmd run build      # 构建到 dist/（three 引擎独立分包，业务包 ~50kB）
+npm.cmd run build      # 构建到 dist/（three 引擎独立分包，业务包 ~73kB）
 npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
 ```
 
@@ -32,7 +32,8 @@ npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
 | 操作 | 说明 |
 |---|---|
 | 轨道模式（默认） | 左键拖拽旋转、滚轮缩放、右键拖拽平移；触屏单指旋转/双指缩放 |
-| 第一人称 | 顶部「视角 → 第一人称」；点击画面锁定鼠标，WASD/方向键移动、Shift 加速、Esc 释放；指针锁定不可用时按住左键拖拽转视角 |
+| 第一人称（桌面） | 顶部「视角 → 第一人称」；点击画面锁定鼠标，WASD/方向键移动、Shift 加速、Esc 释放；指针锁定不可用时按住左键拖拽转视角 |
+| **第一人称（触屏/小屏）** | 左下角虚拟摇杆行走（半推半速，共用碰撞/边界/走近触发）+ 右半屏单指拖拽平滑转视角；双指同操互不干扰（V2-3） |
 | **搜索** | 左上搜索框合并 5 地标 + 22 栋建筑（去重），模糊匹配下拉、↑↓/Enter 键盘选择；地标→飞行+卡片，建筑→飞行聚焦+提亮+名称浮标 |
 | **回到全景** | 顶栏按钮一键复位初始鸟瞰机位，清除高亮与卡片 |
 | 地标 | 左侧列表点击 → 相机飞行 + 简介卡片；场景中悬停/点击地标标记；飞行机位可按地标 `cameraView` 定制防遮挡 |
@@ -40,7 +41,7 @@ npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
 | 走近地标 | 第一人称靠近自动弹卡片（建筑按到造型包围盒距离触发） |
 | 小地图 | 右下角常驻可收起；小屏默认收起；收起时卡片自动下移补位 |
 | 主题 | 右上角：白模 / 写实 / 卡通（所有 Mesh 按 `userData.themeKey` 统一换色） |
-| 移动端 | ≤640px：标题/顶栏/搜索/横向列表分行、卡片居底、小地图收起，画布保留拖拽空间 |
+| 移动端 | ≤640px：标题/顶栏/搜索/横向列表分行、卡片居底、小地图收起，画布保留拖拽空间；第一人称显示虚拟摇杆，简介卡片改挂右上避开摇杆（× 快速关闭），提示条上移让位 |
 
 ## GLB 精模替换接口（spec §9）
 
@@ -67,6 +68,7 @@ node scripts/verify.mjs         # 28 项交互验收：列表/卡片/行走/碰�
 node scripts/ux-check.mjs       # 出生点/拖拽兜底/卡片-小地图联动/控制台零报错（截图到 debug/）
 node scripts/scenic-check.mjs   # 景观地标 themeKey/三主题换色/走近触发/通路采样
 node scripts/glb-check.mjs      # GLB 替换成功 + 失败静默回退
+node scripts/mobile-walk-check.mjs  # V2-3 移动端 19 项：390×844 触控摇杆/转视角/双指隔离/碰撞/卡片协调/状态清理
 ```
 
 截图/读图工具：`scripts/_gridcrop.mjs`（网格放大读图）、`_overlay.mjs`（叠图验证）、`_annotate.mjs`、`_overview.mjs`、`shot-landmarks.mjs`（三主题截图）。
@@ -85,14 +87,15 @@ src/
   ui/minimap.js           小地图（可收起；小屏默认收起；联动卡片）
   ui/topbar.js            顶部栏（回到全景/视角/主题）
   ui/search.js            全校建筑/地标搜索（模糊匹配/键盘选择/跳转）
-  ui/hintbar.js           底部操作提示条（模式化文案，8s 淡出可关闭）
+  ui/hintbar.js           底部操作提示条（模式化文案，8s 淡出可关闭；触屏 walk 摇杆文案）
+  ui/touchControls.js     移动端第一人称虚拟摇杆（Pointer Events + 捕获，归一化向量，V2-3）
   ui/buildingHover.js     建筑悬停提亮 + 名称浮标
   world/terrain.js        底托/轮廓/水系/道路/绿地
   world/buildings.js      建筑体块 + 图书馆/博物馆/景观专用造型 + computeBounds
   world/glbUpgrade.js     GLB 精模替换接口（懒加载 GLTFLoader，静默回退）
   world/trees.js          低多边形树木
   controls/orbit.js       轨道相机（阻尼/触屏）
-  controls/walk.js        第一人称（WASD/碰撞/边界/PointerLock 兜底拖拽）
+  controls/walk.js        第一人称（WASD/摇杆共用管线/碰撞/边界/PointerLock 兜底拖拽/触控平滑视角）
   controls/switch.js      模式切换（开阔点出生 + 水平朝向）
   landmarks/registry.js   地标注册/标签/悬停点击/走近检测（按包围盒距离）
   landmarks/flyTo.js      相机飞行（支持地标级 cameraView 防遮挡）
@@ -116,12 +119,14 @@ debug/                    调试产物（gitignore）
 - [x] M4 UI 与主题（列表、小地图、顶部栏、提示条、白模/写实/卡通）
 - [x] M5 打磨与性能（树木、加载、阴影调优、建筑悬停识别、小屏响应式）
 - [x] M6 测试、构建与部署（25 项验收 + 5 套自检脚本 + three 分包 + GitHub Pages 上线）
+- [x] V2-1 全校 22 栋楼宇信息卡片（verify 扩到 30 项）
+- [x] V2-3 移动端第一人称触控虚拟摇杆与手势优化（mobile-walk-check 19 项）
 
 ## 已知事项
 
 - 校训石/同心园位置为估算（`estimated`），待实地核对；其余坐标为正射图读数（精度约 ±8 m）。
 - 第一人称碰撞用造型 AABB 近似，概览级漫游够用。
-- three 引擎包 ~660kB（gzip ~165kB）为引擎本体，已与业务代码（~50kB）分离缓存。
+- three 引擎包 ~670kB（gzip ~168kB）为引擎本体，已与业务代码（~73kB）分离缓存。
 
 ## 部署
 

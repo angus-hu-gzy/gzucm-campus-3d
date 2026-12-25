@@ -5,7 +5,11 @@
 const HINTS = {
   orbit: '左键拖拽旋转 · 滚轮缩放 · 右键平移 · 点击/悬停建筑查看',
   walk: '点击画面锁定视角 · WASD / 方向键行走 · Esc 释放鼠标',
+  walkTouch: '左下摇杆行走 · 右侧拖拽转视角',
 };
+
+// 与虚拟摇杆同一显示条件：小屏（≤640px）或粗指针设备
+const isTouchEnv = () => window.innerWidth <= 640 || window.matchMedia('(pointer: coarse)').matches;
 
 export function createHintbar() {
   const root = document.createElement('div');
@@ -62,6 +66,10 @@ export function createHintbar() {
         #hintbar { font-size: 11px; bottom: 12px; }
         #hintbar .hb-text { white-space: normal; }
       }
+      /* 触控第一人称：提示条上移到虚拟摇杆（左下）与收起小地图（右下）上方 */
+      @media (max-width: 640px) {
+        body.walk-touch #hintbar { bottom: 170px; }
+      }
     </style>
     <span class="hb-text"></span>
     <button class="hb-close" type="button" aria-label="关闭提示">×</button>
@@ -95,9 +103,10 @@ export function createHintbar() {
 
   return {
     root,
-    /** 切换模式时更新文案并重新展示（重置手动关闭状态） */
+    /** 切换模式时更新文案并重新展示（重置手动关闭状态）；小屏/触屏 walk 用摇杆文案 */
     setMode(id) {
-      const text = HINTS[id];
+      const key = id === 'walk' && isTouchEnv() ? 'walkTouch' : id;
+      const text = HINTS[key];
       if (!text) return;
       dismissed = false;
       textEl.textContent = text;

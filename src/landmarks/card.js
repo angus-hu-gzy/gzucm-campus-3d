@@ -136,6 +136,19 @@ export function createCard() {
           font-size: 12px;
           line-height: 1.6;
         }
+        /* 触控第一人称（V2-3）：卡片改挂右上，避开左下摇杆操作区，右上角 × 可快速关闭 */
+        body.walk-touch #landmark-card,
+        body.walk-touch.mm-collapsed #landmark-card {
+          top: 182px;
+          bottom: auto;
+          left: 10px;
+          right: 10px;
+          max-height: 30vh;
+        }
+        /* 卡片弹出时提示条让位隐藏，避免叠在卡片上 */
+        body.walk-touch.card-open #hintbar {
+          display: none;
+        }
       }
     </style>
     <div class="card-title">

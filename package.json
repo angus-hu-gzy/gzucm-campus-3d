@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "verify:mobile": "node scripts/mobile-walk-check.mjs"
   },
   "dependencies": {
     "three": "0.188.0"
