@@ -71,6 +71,7 @@ node scripts/verify.mjs         # 38 项交互验收：列表/卡片/行走/碰�
 node scripts/ux-check.mjs       # 出生点/拖拽兜底/卡片-小地图联动/控制台零报错（截图到 debug/）
 node scripts/scenic-check.mjs   # 景观地标 themeKey/三主题换色/走近触发/通路采样
 node scripts/glb-check.mjs      # GLB 替换成功 + 失败静默回退
+node scripts/gate-check.mjs     # 校门落位自检：路面中心吸附/双柱避水体绿地/横梁垂直路向（无需 preview）
 node scripts/mobile-walk-check.mjs  # V2-3/2-4 移动端 23 项：390×844 触控摇杆/转视角/双指隔离/碰撞/卡片协调/防穿透误触/提示条恢复/出生圈内不弹卡
 ```
 

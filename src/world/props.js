@@ -18,10 +18,11 @@ const LAMP_ROWS = [
 ];
 
 const GATES = [
-  // 西北 · 广中医路校门：门柱跨路两侧路缘，横梁架空 ≥6m 不堵第一人称
-  { id: 'gate-nw', label: '广中医路校门', path: 'gzy-road', t: 0.42, spanPx: 17, pillarH: 7.5 },
-  // 东南 · 广药路校门
-  { id: 'gate-se', label: '广药路校门', path: 'guangyao-road', t: 0.3, spanPx: 17, pillarH: 7.5 },
+  // 校门沿对应道路弧长搜索合法落位：中心吸附路面中心、横梁垂直路向跨越，
+  // 双柱必须避开绿地多边形与水体（秀坎涌在中环东路汇入广药路，交叉口附近不可放门）。
+  // tRange 为搜索范围，prefer 为期望弧长位置（校门宜在校界入口处）。
+  { id: 'gate-nw', label: '广中医路校门', path: 'gzy-road', tRange: [0.1, 0.9], prefer: 0.5, spanPx: 17, pillarH: 7.5 },
+  { id: 'gate-se', label: '广药路校门', path: 'guangyao-road', tRange: [0.25, 0.9], prefer: 0.45, spanPx: 17, pillarH: 7.5 },
 ];
 
 function inPoly(x, y, poly) {
@@ -204,12 +205,52 @@ export function buildProps(layout) {
   for (const gate of GATES) {
     const src = (layout.paths || []).find((p) => p.id === gate.path);
     if (!src) continue;
-    const at = pointAt(src.pointsPx, gate.t);
-    const [gx, gz] = pxToWorld(at.x, at.y);
     const halfSpan = pxToUnits(gate.spanPx) / 2;
+    const spanPxHalf = gate.spanPx / 2;
+    // 门柱净空校验（px 域）：避开水体（河半宽+2）、绿地多边形（外扩 2px）、建筑（外扩 3px）
+    const pillarClear = (px, py) => {
+      for (const w of layout.water || []) if (nearPolyline(px, py, w.pointsPx, w.widthPx / 2 + 2)) return false;
+      for (const gz of layout.greenZones || []) {
+        const poly = gz.pointsPx;
+        if (inPoly(px, py, poly)) return false;
+        const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
+        const cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+        const buffered = poly.map(([x, y]) => [cx + (x - cx) * 1.08 + Math.sign(x - cx) * 2, cy + (y - cy) * 1.08 + Math.sign(y - cy) * 2]);
+        if (inPoly(px, py, buffered)) return false;
+      }
+      for (const poly of buildingPolys) {
+        const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
+        const cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+        const buffered = poly.map(([x, y]) => [cx + (x - cx) * 1.1 + Math.sign(x - cx) * 3, cy + (y - cy) * 1.1 + Math.sign(y - cy) * 3]);
+        if (inPoly(px, py, buffered)) return false;
+      }
+      return true;
+    };
+    // 沿路弧长从期望位置向两侧交替搜索：中心在路面中心线上，双柱垂直路向偏移 ±halfSpan
+    const [t0, t1] = gate.tRange;
+    const mid = gate.prefer ?? (t0 + t1) / 2;
+    let placed = null;
+    let placedT = mid;
+    for (let k = 0; k <= 40 && !placed; k++) {
+      for (const t of k === 0 ? [mid] : [mid + k * 0.02, mid - k * 0.02]) {
+        if (t < t0 || t > t1) continue;
+        const at = pointAt(src.pointsPx, t);
+        // 路法向（px 域）：(-dy, dx)；双柱落点
+        const p1 = [at.x - at.dy * spanPxHalf, at.y + at.dx * spanPxHalf];
+        const p2 = [at.x + at.dy * spanPxHalf, at.y - at.dx * spanPxHalf];
+        if (pillarClear(p1[0], p1[1]) && pillarClear(p2[0], p2[1])) {
+          placed = at;
+          placedT = t;
+          break;
+        }
+      }
+    }
+    if (!placed) continue; // 全段无合法落位则不放门（宁缺勿穿）
+    const at = placed;
+    const [gx, gz] = pxToWorld(at.x, at.y);
     const gg = new THREE.Group();
     gg.name = gate.id;
-    gg.userData = { kind: 'prop', id: gate.id, label: gate.label };
+    gg.userData = { kind: 'prop', id: gate.id, label: gate.label, t: +placedT.toFixed(3), centerPx: [+at.x.toFixed(1), +at.y.toFixed(1)] };
     const pillarW = 1.6, pillarD = 1.6;
     for (const side of [-1, 1]) {
       const pillarGeo = boxUVsInMeters(new THREE.BoxGeometry(pillarW, gate.pillarH, pillarD), pillarW, gate.pillarH, pillarD);
