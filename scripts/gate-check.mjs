@@ -110,6 +110,12 @@ for (const gate of GATES) {
   const bx = p2[0] - p1[0], by = p2[1] - p1[1];
   const dot = Math.abs(bx * at.dx + by * at.dy) / Math.hypot(bx, by);
   expect(dot < 0.01, `${gate.id} 横梁垂直路向 dot=${dot.toFixed(4)}`);
+  // 渲染朝向公式：rotation.y=atan2(-dx,-dy) 把局部+X转到 (cosθ,-sinθ)，
+  // 应与柱连线（路法向）平行：|cross| ≈ 0 且 dot 为正或负均可（梁双向对称）
+  const theta = Math.atan2(-at.dx, -at.dy);
+  const beamX = Math.cos(theta), beamZ = -Math.sin(theta);
+  const cross = Math.abs(beamX * (by / Math.hypot(bx, by)) - beamZ * (bx / Math.hypot(bx, by)));
+  expect(cross < 0.01, `${gate.id} rotation.y 公式与柱连线对齐 cross=${cross.toFixed(4)}`);
 }
 console.log(fail ? `\n${fail} failed` : '\nGATE ALL PASS');
 process.exit(fail ? 1 : 0);

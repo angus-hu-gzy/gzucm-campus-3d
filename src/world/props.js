@@ -291,8 +291,10 @@ export function buildProps(layout) {
     plaque.userData.themeKey = 'glassFrame';
     gg.add(plaque);
     gg.position.set(gx, 0, gz);
-    // 横梁（局部X）垂直于路向：rotation.y=θ 把 +X 转到 (cosθ, -sinθ)，取 θ=atan2(-dy, dx)
-    gg.rotation.y = Math.atan2(-at.dy, at.dx);
+    // 横梁（局部X）对齐路法向 (-dy, dx)（垂直路向）：
+    // rotation.y=θ 把局部 +X 转到世界 (cosθ, -sinθ)，
+    // 需 cosθ=-dy、-sinθ=dx → θ=atan2(-dx, -dy)
+    gg.rotation.y = Math.atan2(-at.dx, -at.dy);
     group.add(gg);
   }
 
