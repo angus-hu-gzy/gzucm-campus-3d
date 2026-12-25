@@ -5,6 +5,7 @@ import { buildTerrain } from './world/terrain.js';
 import { buildBuildings, buildTracks, buildLandmarkModels, computeBounds } from './world/buildings.js';
 import { upgradeModelsWithGLB } from './world/glbUpgrade.js';
 import { buildTrees } from './world/trees.js';
+import { buildSignposts } from './world/signposts.js';
 import { createModeController } from './controls/switch.js';
 import { createLandmarkRegistry } from './landmarks/registry.js';
 import { createCard } from './landmarks/card.js';
@@ -35,7 +36,8 @@ async function main() {
   const tracks = buildTracks(layout);
   const trees = buildTrees(layout);
   const landmarkModels = buildLandmarkModels(landmarks);
-  scene.add(terrain, buildings, tracks, trees, landmarkModels);
+  const signposts = buildSignposts(layout);
+  scene.add(terrain, buildings, tracks, trees, landmarkModels, signposts.group);
 
   // 采集建筑/地标造型的包围盒，修正碰撞体与飞行落点
   const bounds = {};
@@ -49,7 +51,20 @@ async function main() {
     if (bd) bounds[lm.userData.id] = bd;
   });
 
-  const card = createCard();
+  // 卡片（V2-4）：分享按钮生成 ?focus=<id>&theme=<当前主题> 直达链接；关闭卡片恢复提示条
+  const card = createCard({
+    getShareUrl: (id) => {
+      const u = new URL(window.location.href);
+      u.search = '';
+      u.hash = '';
+      u.searchParams.set('focus', id);
+      u.searchParams.set('theme', themes.current);
+      return u.toString();
+    },
+    onOpenChange: (open) => {
+      if (!open) hintbar.restore();
+    },
+  });
   const modes = createModeController({ camera, domElement: renderer.domElement, layout, landmarks, bounds });
 
   const fly = (lm) => {
@@ -209,6 +224,22 @@ async function main() {
   const themes = createThemeController({ scene, renderer, sun, hemi, landmarkRegistry: registry });
   themes.apply('blueprint');
 
+  // URL 直达定位（V2-4）：?focus=<地标id|建筑id>&theme=<blueprint|realistic|cartoon>
+  // 加载完成后应用主题；focus 命中则确保轨道模式、平滑飞行并弹出对应信息卡片与高亮。
+  const params = new URLSearchParams(window.location.search);
+  const urlTheme = params.get('theme');
+  if (urlTheme && THEMES[urlTheme]) {
+    themes.apply(urlTheme);
+    topbar.setTheme(urlTheme);
+  }
+  const focusId = params.get('focus');
+  if (focusId) {
+    const lm = (landmarks.landmarks || []).find((l) => l.id === focusId);
+    const b = (layout.buildings || []).find((x) => x.id === focusId);
+    if (lm) selectLandmark(lm);
+    else if (b) focusBuilding(b);
+  }
+
   // GLB 精模替换接口（spec §9）：地标/建筑配置 model 路径时异步加载替换概览造型；
   // 成功后重建该对象碰撞包围盒并重放当前主题；失败静默回退，不阻塞。
   const refreshBounds = (id) => {
@@ -231,6 +262,7 @@ async function main() {
     if (modes.mode === 'walk') {
       registry.checkApproach(modes.walk.getPosition());
     }
+    signposts.update(camera, modes.mode);
     renderer.render(scene, camera);
     registry.renderLabels();
     frame++;
@@ -239,7 +271,7 @@ async function main() {
   }
   requestAnimationFrame(animate);
 
-  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar, search, goOverview, touchControls };
+  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar, search, goOverview, touchControls, signposts };
 }
 
 main().catch((err) => {

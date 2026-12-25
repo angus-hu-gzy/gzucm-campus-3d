@@ -80,6 +80,7 @@ export function createHintbar() {
   const closeBtn = root.querySelector('.hb-close');
   let timer = null;
   let dismissed = false; // 用户手动关闭后，本次模式内不再自动弹出
+  let hasContent = false; // 当前模式已有提示文案（关卡后可恢复）
 
   function hide() {
     root.classList.remove('is-visible');
@@ -109,8 +110,15 @@ export function createHintbar() {
       const text = HINTS[key];
       if (!text) return;
       dismissed = false;
+      hasContent = true;
       textEl.textContent = text;
       root.dataset.mode = id;
+      root.classList.add('is-visible');
+      scheduleFade();
+    },
+    /** 卡片关闭后恢复提示条（V2-4）：当前模式有文案且用户未手动关闭过才恢复 */
+    restore() {
+      if (!hasContent || dismissed) return;
       root.classList.add('is-visible');
       scheduleFade();
     },

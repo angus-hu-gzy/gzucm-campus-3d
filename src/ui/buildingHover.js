@@ -99,17 +99,22 @@ export function createBuildingHover({ camera, domElement, buildings, onClickBuil
     clear();
   }
 
-  // 点击建筑（区别于拖拽：按下/抬起位移 <5px 才算点击）→ 回调弹信息卡片
+  // 点击建筑（区别于拖拽：down/up 均在画布上、同一 pointerId 且位移 <5px 才算点击）→ 回调弹信息卡片。
+  // 防穿透误触（V2-4）：点顶部按钮/操作虚拟摇杆时 down 不在画布上，抬起即使被指针捕获重定向也不触发。
   let downPos = null;
   function onPointerDownTrack(e) {
     if (!interactive || e.button !== 0) return;
-    downPos = [e.clientX, e.clientY];
+    downPos = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
   function onPointerUpTrack(e) {
-    if (!interactive || !downPos || e.button !== 0) return;
-    const moved = Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]);
+    if (!interactive || !downPos || e.pointerId !== downPos.id || e.button !== 0) {
+      downPos = null;
+      return;
+    }
+    const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
     downPos = null;
     if (moved > 5) return; // 拖拽旋转不触发
+    if (e.target !== domElement) return; // 抬起落在 UI 上不触发
     const group = pickAt(e.clientX, e.clientY);
     if (group) onClickBuilding?.(group.name);
   }
@@ -118,6 +123,7 @@ export function createBuildingHover({ camera, domElement, buildings, onClickBuil
   domElement.addEventListener('pointerleave', onPointerLeave);
   domElement.addEventListener('pointerdown', onPointerDownTrack);
   domElement.addEventListener('pointerup', onPointerUpTrack);
+  domElement.addEventListener('pointercancel', () => { downPos = null; });
 
   return {
     tip,

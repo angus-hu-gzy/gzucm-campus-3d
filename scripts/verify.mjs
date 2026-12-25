@@ -423,6 +423,78 @@ check('小屏卡片居底不压列表', mobileCard.nearBottom && mobileCard.inSc
 await page.evaluate(() => document.querySelector('#landmark-card .card-close').click());
 await page.setViewportSize({ width: 1440, height: 900 });
 
+// 11. V2-4：外围方位路牌 —— 轨道远景显示 4 块、第一人称隐藏、不进碰撞体、轮廓/tracks 不变
+await page.waitForTimeout(400);
+const signOverview = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const labels = [...document.querySelectorAll('.signpost-label')];
+  const shown = labels.filter((el) => el.firstElementChild && el.firstElementChild.style.display !== 'none');
+  let meshCount = 0;
+  g.signposts.group.traverse((o) => { if (o.isMesh) meshCount++; });
+  return {
+    total: labels.length,
+    shown: shown.length,
+    texts: shown.map((el) => el.textContent),
+    meshCount,
+    tracks: (g.layout.tracks || []).length,
+    outlineLen: g.layout.campus.outlinePx.length,
+  };
+});
+check('V2-4 轨道远景方位路牌可见', signOverview.total === 4 && signOverview.shown === 4 && signOverview.meshCount === 0 && signOverview.tracks === 0 && signOverview.texts.some((t) => t.includes('教师公寓')) && signOverview.texts.some((t) => t.includes('体育场')), JSON.stringify(signOverview));
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="walk"]').click());
+await page.waitForTimeout(300);
+const signWalk = await page.evaluate(() => {
+  const labels = [...document.querySelectorAll('.signpost-label')];
+  return labels.filter((el) => el.firstElementChild && el.firstElementChild.style.display !== 'none').length;
+});
+check('V2-4 第一人称路牌隐藏', signWalk === 0, `shown=${signWalk}`);
+await page.evaluate(() => document.exitPointerLock?.());
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="orbit"]').click());
+await page.waitForTimeout(200);
+
+// 12. V2-4：直达分享链接 —— ?focus=b-gongke&theme=realistic 自动写实主题 + 医工楼卡片 + 分享复制反馈
+await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
+await page.goto(url + '?focus=b-gongke&theme=realistic', { waitUntil: 'networkidle', timeout: 30000 });
+await page.waitForTimeout(2200); // 飞行 700ms + 高亮 750ms + 阻尼余量
+const deepLink = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  return {
+    theme: g.themes.current,
+    bg: g.scene.background.getHexString(),
+    mode: g.modes.mode,
+    cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
+    cardTitle: document.querySelector('#landmark-card h2').textContent,
+    shareId: g.cards.shareId,
+    topbarRealistic: document.querySelector('#topbar .tb-btn[data-theme="realistic"]').classList.contains('is-active'),
+  };
+});
+check('V2-4 直达链接自动定位+主题', deepLink.theme === 'realistic' && deepLink.bg === 'cfe0ea' && deepLink.mode === 'orbit' && deepLink.cardOpen && deepLink.cardTitle === '医工楼' && deepLink.shareId === 'b-gongke' && deepLink.topbarRealistic, JSON.stringify(deepLink));
+await page.evaluate(() => document.querySelector('#landmark-card .card-share').click());
+await page.waitForTimeout(300);
+const shareState = await page.evaluate(async () => {
+  let clip = '';
+  try { clip = await navigator.clipboard.readText(); } catch { clip = '(read-denied)'; }
+  return {
+    btnText: document.querySelector('#landmark-card .card-share').textContent,
+    copiedClass: document.querySelector('#landmark-card .card-share').classList.contains('is-copied'),
+    clip,
+  };
+});
+check('V2-4 分享复制直达链接', shareState.btnText === '已复制' && shareState.copiedClass && shareState.clip.includes('focus=b-gongke') && shareState.clip.includes('theme=realistic'), JSON.stringify(shareState));
+// 按钮文案 1.6s 后恢复
+await page.waitForTimeout(1800);
+check('V2-4 分享按钮文案恢复', (await page.evaluate(() => document.querySelector('#landmark-card .card-share').textContent)) === '分享');
+// 无效参数不报错：?focus=不存在的id&theme=无效值 → 保持默认白模、无卡片
+await page.goto(url + '?focus=no-such-id&theme=neon', { waitUntil: 'networkidle', timeout: 30000 });
+await page.waitForTimeout(1200);
+const badParams = await page.evaluate(() => ({
+  theme: window.__GZUCM__.themes.current,
+  cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
+}));
+check('V2-4 无效直达参数安全忽略', badParams.theme === 'blueprint' && !badParams.cardOpen, JSON.stringify(badParams));
+
+check('V2-4 全程控制台零报错', errors.length === 0, errors.join(' | '));
+
 await page.screenshot({ path: path.join(here, 'shot-verify.png') });
 await browser.close();
 

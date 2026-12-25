@@ -1,8 +1,9 @@
 /**
  * 信息卡片：兼容"核心地标"与"校园建筑"两类。
  * 地标：名称 + 简介 + tags + 坐标置信度；建筑：楼名 + 简介 + 入驻院系标签 + 核实状态 + 来源。
+ * V2-4：分享按钮把 ?focus=<id>&theme=<当前主题> 直达链接写入剪贴板（含 execCommand 兜底）。
  */
-export function createCard() {
+export function createCard({ getShareUrl, onOpenChange } = {}) {
   const root = document.createElement('div');
   root.id = 'landmark-card';
   root.innerHTML = `
@@ -118,6 +119,25 @@ export function createCard() {
         text-decoration: none;
         border-bottom: 1px dotted #2f6f63;
       }
+      #landmark-card .card-share {
+        border: none;
+        background: #e8f1ee;
+        color: #2f6f63;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 3px 10px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background .15s ease, color .15s ease;
+      }
+      #landmark-card .card-share:hover {
+        background: #d7e9e3;
+      }
+      #landmark-card .card-share.is-copied {
+        background: #2f6f63;
+        color: #fff;
+      }
       @media (max-width: 640px) {
         /* 小屏：卡片居底贴合、限高可滚，不与顶部列表/小地图打架 */
         #landmark-card {
@@ -162,6 +182,7 @@ export function createCard() {
       <span class="card-tags"></span>
       <span class="card-confidence"></span>
       <a class="card-source" target="_blank" rel="noopener">查看官网来源</a>
+      <button class="card-share" type="button" aria-label="复制直达链接">分享</button>
     </div>
   `;
   document.body.appendChild(root);
@@ -174,10 +195,62 @@ export function createCard() {
   const confidenceEl = root.querySelector('.card-confidence');
   const sourceEl = root.querySelector('.card-source');
   const closeBtn = root.querySelector('.card-close');
+  const shareBtn = root.querySelector('.card-share');
 
   closeBtn.addEventListener('click', () => close());
 
+  // 分享：复制当前目标直达 URL（?focus=<id>&theme=<当前主题>）
+  let currentShareId = null;
+  let shareTimer = null;
+  /** 剪贴板兜底：clipboard API 不可用/被拒时用隐藏 textarea + execCommand */
+  function legacyCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+  function flashShare(text, copied) {
+    shareBtn.textContent = text;
+    shareBtn.classList.toggle('is-copied', copied);
+    if (shareTimer) clearTimeout(shareTimer);
+    shareTimer = setTimeout(() => {
+      shareBtn.textContent = '分享';
+      shareBtn.classList.remove('is-copied');
+      shareTimer = null;
+    }, 1600);
+  }
+  shareBtn.addEventListener('click', async () => {
+    if (!currentShareId) return;
+    const url = getShareUrl ? getShareUrl(currentShareId) : `${location.origin}${location.pathname}?focus=${encodeURIComponent(currentShareId)}`;
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        ok = true;
+      }
+    } catch {
+      ok = false; // 权限拒绝/非安全上下文 → 走兜底
+    }
+    if (!ok) ok = legacyCopy(url);
+    flashShare(ok ? '已复制' : '复制失败', ok);
+  });
+
   function open(lm) {
+    currentShareId = lm.shareId || lm.id || null;
+    shareBtn.style.display = currentShareId ? '' : 'none';
+    shareBtn.textContent = '分享';
+    shareBtn.classList.remove('is-copied');
     titleEl.textContent = lm.name;
     summaryEl.textContent = lm.summary || '';
     tagsEl.textContent = (lm.tags || []).join(' · ');
@@ -204,6 +277,7 @@ export function createCard() {
     sourceEl.href = lm.source || '#';
     root.classList.add('is-open');
     document.body.classList.add('card-open');
+    onOpenChange?.(true);
   }
   /** 打开校园建筑卡片（layout.buildings 项：label/summary/departments/source/confidence） */
   function openBuilding(b) {
@@ -215,12 +289,14 @@ export function createCard() {
       confidence: b.confidence,
       tags: [],
       isBuilding: true,
+      shareId: b.id,
     });
   }
   function close() {
     root.classList.remove('is-open');
     document.body.classList.remove('card-open');
+    onOpenChange?.(false);
   }
 
-  return { open, openBuilding, close, root };
+  return { open, openBuilding, close, root, get shareId() { return currentShareId; } };
 }

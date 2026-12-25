@@ -21,7 +21,7 @@
 ```bash
 npm.cmd install
 npm.cmd run dev        # 本地开发 http://127.0.0.1:5173/
-npm.cmd run build      # 构建到 dist/（three 引擎独立分包，业务包 ~73kB）
+npm.cmd run build      # 构建到 dist/（three 引擎独立分包，业务包 ~77kB）
 npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
 ```
 
@@ -35,6 +35,8 @@ npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
 | 第一人称（桌面） | 顶部「视角 → 第一人称」；点击画面锁定鼠标，WASD/方向键移动、Shift 加速、Esc 释放；指针锁定不可用时按住左键拖拽转视角 |
 | **第一人称（触屏/小屏）** | 左下角虚拟摇杆行走（半推半速，共用碰撞/边界/走近触发）+ 右半屏单指拖拽平滑转视角；双指同操互不干扰（V2-3） |
 | **搜索** | 左上搜索框合并 5 地标 + 22 栋建筑（去重），模糊匹配下拉、↑↓/Enter 键盘选择；地标→飞行+卡片，建筑→飞行聚焦+提亮+名称浮标 |
+| **直达分享（V2-4）** | URL 支持 `?focus=<地标id\|建筑id>&theme=<blueprint\|realistic\|cartoon>`：打开即应用主题并飞行弹卡；卡片「分享」按钮复制当前目标直达链接（clipboard API + execCommand 兜底，"已复制"反馈） |
+| **方位路牌（V2-4）** | 校外真实方位 4 块半透明悬浮路牌（西南·教师公寓/第一饭堂、东侧·体育场、西北·广中医路校门、东南·广药路方向）；仅轨道远/中景显示，第一人称/近景隐藏，零 Mesh 不进碰撞体 |
 | **回到全景** | 顶栏按钮一键复位初始鸟瞰机位，清除高亮与卡片 |
 | 地标 | 左侧列表点击 → 相机飞行 + 简介卡片；场景中悬停/点击地标标记；飞行机位可按地标 `cameraView` 定制防遮挡 |
 | 建筑识别 | 轨道模式悬停任意建筑 → 提亮 + 名称浮标 |
@@ -64,11 +66,11 @@ npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
 ```bash
 node scripts/coord-check.mjs    # 坐标换算/方位/尺度/轮廓内外/包围盒相交 自检（无需 preview）
 node scripts/layout-check.mjs   # 建筑两两不相交/四角在轮廓内/河道净距/景观不穿模（无需 preview）
-node scripts/verify.mjs         # 28 项交互验收：列表/卡片/行走/碰撞/走近/主题/悬停/提示条/搜索/全景/小屏响应式
+node scripts/verify.mjs         # 37 项交互验收：列表/卡片/行走/碰撞/走近/主题/悬停/提示条/搜索/全景/小屏响应式 + V2-4 路牌/直达链接/分享
 node scripts/ux-check.mjs       # 出生点/拖拽兜底/卡片-小地图联动/控制台零报错（截图到 debug/）
 node scripts/scenic-check.mjs   # 景观地标 themeKey/三主题换色/走近触发/通路采样
 node scripts/glb-check.mjs      # GLB 替换成功 + 失败静默回退
-node scripts/mobile-walk-check.mjs  # V2-3 移动端 19 项：390×844 触控摇杆/转视角/双指隔离/碰撞/卡片协调/状态清理
+node scripts/mobile-walk-check.mjs  # V2-3/2-4 移动端 22 项：390×844 触控摇杆/转视角/双指隔离/碰撞/卡片协调/防穿透误触/提示条恢复
 ```
 
 截图/读图工具：`scripts/_gridcrop.mjs`（网格放大读图）、`_overlay.mjs`（叠图验证）、`_annotate.mjs`、`_overview.mjs`、`shot-landmarks.mjs`（三主题截图）。
@@ -94,6 +96,7 @@ src/
   world/buildings.js      建筑体块 + 图书馆/博物馆/景观专用造型 + computeBounds
   world/glbUpgrade.js     GLB 精模替换接口（懒加载 GLTFLoader，静默回退）
   world/trees.js          低多边形树木
+  world/signposts.js      外围方位路牌（CSS2D 悬浮，轨道远/中景可见，零 Mesh 不进碰撞，V2-4）
   controls/orbit.js       轨道相机（阻尼/触屏）
   controls/walk.js        第一人称（WASD/摇杆共用管线/碰撞/边界/PointerLock 兜底拖拽/触控平滑视角）
   controls/switch.js      模式切换（开阔点出生 + 水平朝向）
@@ -121,12 +124,13 @@ debug/                    调试产物（gitignore）
 - [x] M6 测试、构建与部署（25 项验收 + 5 套自检脚本 + three 分包 + GitHub Pages 上线）
 - [x] V2-1 全校 22 栋楼宇信息卡片（verify 扩到 30 项）
 - [x] V2-3 移动端第一人称触控虚拟摇杆与手势优化（mobile-walk-check 19 项）
+- [x] V2-4 直达分享链接 + 外围方位路牌 + 触控细节打磨（verify 扩到 37 项 / mobile-walk 22 项）
 
 ## 已知事项
 
 - 校训石/同心园位置为估算（`estimated`），待实地核对；其余坐标为正射图读数（精度约 ±8 m）。
 - 第一人称碰撞用造型 AABB 近似，概览级漫游够用。
-- three 引擎包 ~670kB（gzip ~168kB）为引擎本体，已与业务代码（~73kB）分离缓存。
+- three 引擎包 ~670kB（gzip ~168kB）为引擎本体，已与业务代码（~77kB）分离缓存。
 
 ## 部署
 

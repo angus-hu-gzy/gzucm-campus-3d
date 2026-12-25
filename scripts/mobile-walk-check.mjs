@@ -195,7 +195,13 @@ check('走近地标弹卡片不压摇杆', approach.open && approach.title === '
 await page.screenshot({ path: path.join(here, 'debug', 'shot-mobile-walk-card.png') });
 await page.evaluate(() => document.querySelector('#landmark-card .card-close').click());
 await page.waitForTimeout(150);
-check('卡片可快速关闭', await page.evaluate(() => !document.getElementById('landmark-card').classList.contains('is-open')));
+const afterCardClose = await page.evaluate(() => ({
+  closed: !document.getElementById('landmark-card').classList.contains('is-open'),
+  hintVisible: window.__GZUCM__.hintbar.visible,
+  hintText: window.__GZUCM__.hintbar.text,
+}));
+check('卡片可快速关闭', afterCardClose.closed, JSON.stringify(afterCardClose));
+check('关卡后提示条恢复（V2-4）', afterCardClose.hintVisible && afterCardClose.hintText === '左下摇杆行走 · 右侧拖拽转视角', JSON.stringify(afterCardClose));
 
 // 8. pointercancel：系统打断触点 → 摇杆立即复位
 await touch('touchStart', [[jcx, jcy, 1]]);
@@ -228,6 +234,74 @@ const overviewClean = await page.evaluate(() => ({
   vec: window.__GZUCM__.modes.walk.getMoveVector(),
 }));
 check('回到全景摇杆隐藏复位', overviewClean.mode === 'orbit' && overviewClean.display === 'none' && overviewClean.vec.moveX === 0 && overviewClean.vec.moveZ === 0, JSON.stringify(overviewClean));
+
+// 11. 防穿透误触（V2-4）：在摇杆 DOM 上真实触控按下/拖动/释放，即使背后射线命中建筑也不得弹卡。
+//     用 elementFromPoint 确认触点确实落在摇杆上（而不是画布），构造穿透场景。
+await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  g.cards.close();
+  g.modes.setMode('orbit'); // 轨道 interactive=true 才有穿透弹卡风险
+  g.touchControls.setMode('walk'); // 强制显示摇杆以构造坐标（测试专用）
+});
+await page.waitForTimeout(300);
+const pierceSetup = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const el = document.getElementById('touch-joystick');
+  const jr = el.getBoundingClientRect();
+  const sx = jr.left + jr.width / 2;
+  const sy = jr.top + jr.height / 2;
+  const topEl = document.elementFromPoint(sx, sy);
+  const onJoystick = el.contains(topEl);
+  // 扫描机位：找摇杆中心屏幕点背后确实是建筑的组合（穿透误触的前提）
+  const bnd = g.bounds['b-dahuitang'];
+  const cx = (bnd.min[0] + bnd.max[0]) / 2;
+  const cz = (bnd.min[2] + bnd.max[2]) / 2;
+  let hit = null;
+  outer: for (const distance of [90, 120, 160, 220, 300]) {
+    for (const polar of [1.45, 1.3, 1.1, 0.9]) {
+      for (const azimuth of [Math.PI * 0.5, Math.PI * 0.2, Math.PI * 0.8, Math.PI * 1.2]) {
+        g.modes.setOrbitView({ targetPosition: [cx, 8, cz], distance, azimuth, polar }, true);
+        g.camera.updateMatrixWorld(true);
+        const h = g.buildingHover.pickAt(sx, sy);
+        if (h) { hit = h.name; break outer; }
+      }
+    }
+  }
+  return { sx, sy, onJoystick, hit, topTag: topEl?.id || topEl?.className || topEl?.tagName };
+});
+// 等轨道相机阻尼到位后确认背后命中建筑
+await page.waitForTimeout(500);
+const behindHit = await page.evaluate((pt) => {
+  const hit = window.__GZUCM__.buildingHover.pickAt(pt.sx, pt.sy);
+  return hit ? hit.name : null;
+}, pierceSetup);
+await page.evaluate(() => window.__GZUCM__.cards.close());
+// 在摇杆 DOM 上按下→拖动→释放（背后命中建筑），卡片不得弹出
+await touch('touchStart', [[pierceSetup.sx, pierceSetup.sy, 1]]);
+await touch('touchMove', [[pierceSetup.sx + 20, pierceSetup.sy - 20, 1]]);
+await page.waitForTimeout(200);
+await touch('touchEnd', []);
+await page.waitForTimeout(250);
+const pierceState = await page.evaluate(() => ({
+  cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
+  mode: window.__GZUCM__.modes.mode,
+}));
+check('摇杆操作不穿透弹卡（V2-4）', pierceSetup.onJoystick && behindHit !== null && !pierceState.cardOpen, JSON.stringify({ setup: pierceSetup, behindHit, ...pierceState }));
+// 恢复：隐藏摇杆
+await page.evaluate(() => window.__GZUCM__.touchControls.setMode('orbit'));
+// 顶部「第一人称→轨道」按钮真实触控点击：不得触发背景建筑/地标弹卡
+await page.evaluate(() => window.__GZUCM__.cards.close());
+const btnBox = await page.evaluate(() => {
+  const r = document.querySelector('#topbar .tb-btn[data-mode="orbit"]').getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+});
+await page.touchscreen.tap(btnBox.x, btnBox.y);
+await page.waitForTimeout(300);
+const btnTapState = await page.evaluate(() => ({
+  mode: window.__GZUCM__.modes.mode,
+  cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
+}));
+check('顶部按钮触控不误触弹卡（V2-4）', btnTapState.mode === 'orbit' && !btnTapState.cardOpen, JSON.stringify(btnTapState));
 
 check('全程控制台零报错', errors.length === 0, errors.join(' | '));
 

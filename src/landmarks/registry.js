@@ -127,8 +127,22 @@ export function createLandmarkRegistry({ scene, camera, landmarks, domElement, o
     setHovered(items.find((it) => it.data.id === hitId) || null);
   }
 
-  function onClick(e) {
-    if (!interactive) return;
+  // 防穿透误触（V2-4）：只有 down/up 均落在画布上、同一 pointerId 且位移 <5px 才判定场景点击，
+  // 避免点顶部按钮 / 操作或释放虚拟摇杆（指针捕获重定向）时穿透触发背景地标弹卡。
+  let sceneDown = null; // { id, x, y }
+  function onScenePointerDown(e) {
+    if (!interactive || e.button !== 0) return;
+    sceneDown = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  }
+  function onScenePointerUp(e) {
+    if (!interactive || !sceneDown || e.pointerId !== sceneDown.id || e.button !== 0) {
+      sceneDown = null;
+      return;
+    }
+    const moved = Math.hypot(e.clientX - sceneDown.x, e.clientY - sceneDown.y);
+    sceneDown = null;
+    if (moved > 5) return; // 拖拽旋转不触发
+    if (e.target !== domElement) return; // 抬起落在 UI 上不触发
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
@@ -141,7 +155,9 @@ export function createLandmarkRegistry({ scene, camera, landmarks, domElement, o
   }
 
   domElement.addEventListener('pointermove', onPointerMove);
-  domElement.addEventListener('click', onClick);
+  domElement.addEventListener('pointerdown', onScenePointerDown);
+  domElement.addEventListener('pointerup', onScenePointerUp);
+  domElement.addEventListener('pointercancel', () => { sceneDown = null; });
 
   // 标签订阅窗口变化，保持与渲染器同步
   window.addEventListener('resize', () => {
