@@ -4,6 +4,8 @@ export const THEMES = {
     colors: {
       background: 0xe9eef2,
       fog: 0xe9eef2,
+      skyTop: 0xc3d4e2,
+      skyHorizon: 0xe9eef2,
       pad: 0xe6ebee,
       campus: 0xd4dcd6,
       water: 0x7faec6,
@@ -44,6 +46,8 @@ export const THEMES = {
     colors: {
       background: 0xcfe0ea,
       fog: 0xcfe0ea,
+      skyTop: 0x7fb2d9,
+      skyHorizon: 0xcfe0ea,
       pad: 0x8d9a7c,
       campus: 0xb7b6a9,
       water: 0x4f93b8,
@@ -84,6 +88,8 @@ export const THEMES = {
     colors: {
       background: 0xbde4ff,
       fog: 0xbde4ff,
+      skyTop: 0x63b8f5,
+      skyHorizon: 0xbde4ff,
       pad: 0x9dd88f,
       campus: 0xd9f2c8,
       water: 0x62c6f2,

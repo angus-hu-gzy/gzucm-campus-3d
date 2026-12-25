@@ -6,6 +6,8 @@ import { buildBuildings, buildTracks, buildLandmarkModels, computeBounds } from 
 import { upgradeModelsWithGLB } from './world/glbUpgrade.js';
 import { buildTrees } from './world/trees.js';
 import { buildSignposts } from './world/signposts.js';
+import { buildProps } from './world/props.js';
+import { tickWater } from './world/textures.js';
 import { createModeController } from './controls/switch.js';
 import { createLandmarkRegistry } from './landmarks/registry.js';
 import { createCard } from './landmarks/card.js';
@@ -24,7 +26,7 @@ const app = document.getElementById('app');
 
 async function main() {
   const loading = createLoading();
-  const { scene, camera, renderer, sun, hemi } = createScene(app);
+  const { scene, camera, renderer, sun, hemi, skyUniforms } = createScene(app);
 
   const { layout, landmarks } = await loadCampusData({
     onProgress: (ratio, label) => loading.setProgress(ratio, label),
@@ -37,7 +39,8 @@ async function main() {
   const trees = buildTrees(layout);
   const landmarkModels = buildLandmarkModels(landmarks);
   const signposts = buildSignposts(layout);
-  scene.add(terrain, buildings, tracks, trees, landmarkModels, signposts.group);
+  const props = buildProps(layout);
+  scene.add(terrain, buildings, tracks, trees, landmarkModels, signposts.group, props);
 
   // 采集建筑/地标造型的包围盒，修正碰撞体与飞行落点
   const bounds = {};
@@ -223,7 +226,7 @@ async function main() {
   topbar.setTheme('blueprint');
   registry.setInteractive(true);
 
-  const themes = createThemeController({ scene, renderer, sun, hemi, landmarkRegistry: registry });
+  const themes = createThemeController({ scene, renderer, sun, hemi, landmarkRegistry: registry, skyUniforms });
   themes.apply('blueprint');
 
   // URL 直达定位（V2-4）：?focus=<地标id|建筑id>&theme=<blueprint|realistic|cartoon>
@@ -265,6 +268,7 @@ async function main() {
       registry.checkApproach(modes.walk.getPosition());
     }
     signposts.update(camera, modes.mode);
+    tickWater(dt); // 秀坎涌水波 UV 缓慢滚动
     renderer.render(scene, camera);
     registry.renderLabels();
     frame++;
@@ -273,7 +277,7 @@ async function main() {
   }
   requestAnimationFrame(animate);
 
-  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar, search, goOverview, touchControls, signposts };
+  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar, search, goOverview, touchControls, signposts, props };
 }
 
 main().catch((err) => {

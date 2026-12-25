@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pxToWorld, pxToUnits } from '../utils/coord.js';
+import { getPadTexture, getCampusTexture, getGrassTexture, getAsphaltTexture, getWaterTexture, getPavingTexture, boxUVsInMeters } from './textures.js';
 
 const themeColors = {
   pad: 0xe6ebee,
@@ -14,13 +15,14 @@ function toShapePoints(points) {
   return points.map(([x, z]) => new THREE.Vector2(x, z));
 }
 
-/** 水平面多边形（XZ 平面），带 themeKey */
-export function polyGeometry(points, y, color, themeKey) {
+/** 水平面多边形（XZ 平面），带 themeKey；map 可选（ShapeGeometry UV=世界米坐标，贴图 repeat 按米换算） */
+export function polyGeometry(points, y, color, themeKey, map = null) {
   const shape = new THREE.Shape(toShapePoints(points));
   const geo = new THREE.ShapeGeometry(shape);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, y, 0);
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0 });
+  if (map) mat.map = map;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   if (themeKey) mesh.userData.themeKey = themeKey;
@@ -54,8 +56,9 @@ export function buildTerrain(layout) {
   const group = new THREE.Group();
   group.name = 'terrain';
 
-  // 底托（外围大地面只接收阴影不投射；材质 polygonOffset 把深度微推离共面层，防摩尔纹）
-  const padMat = new THREE.MeshStandardMaterial({ color: themeColors.pad, roughness: 0.98 });
+  // 底托（外围大地面只接收阴影不投射；材质 polygonOffset 把深度微推离共面层，防摩尔纹；
+  // 极淡程序化网格+草地噪点微纹理消除"灰色塑料平板"感）
+  const padMat = new THREE.MeshStandardMaterial({ color: themeColors.pad, roughness: 0.98, map: getPadTexture() });
   padMat.polygonOffset = true;
   padMat.polygonOffsetFactor = 1;
   padMat.polygonOffsetUnits = 1;
@@ -67,14 +70,14 @@ export function buildTerrain(layout) {
   pad.userData.themeKey = 'pad';
   group.add(pad);
 
-  // 校区轮廓
+  // 校区轮廓（混凝土/草皮混合微噪点）
   const outline = layout.campus.outlinePx.map(([px, py]) => pxToWorld(px, py));
-  group.add(polyGeometry(outline, 0.02, themeColors.campus, 'campus'));
+  group.add(polyGeometry(outline, 0.02, themeColors.campus, 'campus', getCampusTexture()));
 
   // 绿地（receiveShadow=false：绿地不参与阴影采样，根除远景大斜视角下的阴影条纹/acne）
   for (const g of layout.greenZones || []) {
     const pts = g.pointsPx.map(([px, py]) => pxToWorld(px, py));
-    const lawn = polyGeometry(pts, 0.06, themeColors.green, 'green');
+    const lawn = polyGeometry(pts, 0.06, themeColors.green, 'green', getGrassTexture());
     lawn.receiveShadow = false;
     group.add(lawn);
     // 药王山：2 层低多边形台地绿坡（向质心逐级内缩抬升，增强中部起伏；
@@ -104,21 +107,27 @@ export function buildTerrain(layout) {
     }
   }
 
-  // 水系（不投影只接收；polygonOffset 与绿地/路面深度分离，消除远景斜视条纹）
+  // 水系（不投影只接收；polygonOffset 与绿地/路面深度分离，消除远景斜视条纹；
+  // 程序化水波纹贴图 UV 缓慢滚动 → 河水流动感，tickWater 由渲染循环驱动）
   for (const w of layout.water || []) {
     const pts = w.pointsPx.map(([px, py]) => pxToWorld(px, py));
-    const mesh = polyGeometry(ribbonGeometry(pts, pxToUnits(w.widthPx)), 0.10, themeColors.water, 'water');
+    const mesh = polyGeometry(ribbonGeometry(pts, pxToUnits(w.widthPx)), 0.10, themeColors.water, 'water', getWaterTexture());
     mesh.castShadow = false;
+    mesh.material.roughness = 0.25;
+    mesh.material.metalness = 0.15;
+    mesh.material.envMapIntensity = 1.1;
     mesh.material.polygonOffset = true;
     mesh.material.polygonOffsetFactor = -1;
     mesh.material.polygonOffsetUnits = -1;
     group.add(mesh);
   }
 
-  // 道路
+  // 道路（沥青微颗粒纹理；主干道颗粒更明显）
   for (const p of layout.paths || []) {
     const pts = p.pointsPx.map(([px, py]) => pxToWorld(px, py));
-    group.add(polyGeometry(ribbonGeometry(pts, pxToUnits(p.widthPx)), 0.14, themeColors.path, 'path'));
+    const road = polyGeometry(ribbonGeometry(pts, pxToUnits(p.widthPx)), 0.14, themeColors.path, 'path', getAsphaltTexture());
+    road.material.roughness = 0.92;
+    group.add(road);
   }
 
   // 主干道/校内主路中心白色虚线：逐段沿道路中心折线铺设（dash 4m / gap 4m，宽 0.5m）。
@@ -204,7 +213,8 @@ export function buildTerrain(layout) {
     const wid = pxToUnits(br.widthPx ?? 5);
     const rot = (-(br.rotation ?? 0) * Math.PI) / 180;
     const bg = new THREE.Group();
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(wid, 0.6, len), new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.9 }));
+    const deckGeo = boxUVsInMeters(new THREE.BoxGeometry(wid, 0.6, len), wid, 0.6, len);
+    const deck = new THREE.Mesh(deckGeo, new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.9, map: getPavingTexture() }));
     deck.position.y = 1.1;
     deck.castShadow = true;
     deck.receiveShadow = true;

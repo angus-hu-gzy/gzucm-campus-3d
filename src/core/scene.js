@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 export function createScene(canvasParent) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xe9eef2);
-  scene.fog = new THREE.Fog(0xe9eef2, 400, 1200);
+  scene.fog = new THREE.Fog(0xe9eef2, 550, 1600);
 
   // 透视相机：俯视校园概览的初始视角
   const camera = new THREE.PerspectiveCamera(
@@ -72,5 +72,45 @@ export function createScene(canvasParent) {
   };
   window.addEventListener('resize', resize);
 
-  return { scene, camera, renderer, resize, sun, hemi };
+  // 渐变天空穹顶：天顶 → 地平线平滑渐变（ShaderMaterial，BackSide 大球），
+  // 地平线色与 fog 同色自然融合；三主题由 theme/controller 更新 uniforms。
+  const skyUniforms = {
+    topColor: { value: new THREE.Color(0xbcd6e8) },
+    horizonColor: { value: new THREE.Color(0xe9eef2) },
+    offset: { value: 60 },
+    exponent: { value: 0.9 },
+  };
+  const skyMat = new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPosition;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPosition = wp.xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 topColor;
+      uniform vec3 horizonColor;
+      uniform float offset;
+      uniform float exponent;
+      varying vec3 vWorldPosition;
+      void main() {
+        float h = normalize(vWorldPosition + vec3(0.0, offset, 0.0)).y;
+        float t = pow(max(h, 0.0), exponent);
+        gl_FragColor = vec4(mix(horizonColor, topColor, t), 1.0);
+      }
+    `,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 24, 12), skyMat);
+  sky.name = 'sky-dome';
+  sky.renderOrder = -10; // 先画天空，场景物体正常覆盖
+  sky.frustumCulled = false;
+  scene.add(sky);
+
+  return { scene, camera, renderer, resize, sun, hemi, sky, skyUniforms };
 }

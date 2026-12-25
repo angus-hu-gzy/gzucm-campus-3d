@@ -36,10 +36,15 @@ export function createBuildingHover({ camera, domElement, buildings, onClickBuil
 
   function highlight(group) {
     group.traverse((obj) => {
-      if (!obj.isMesh || !obj.material || !obj.material.emissive) return;
-      saved.push({ material: obj.material, emissive: obj.material.emissive.getHex(), intensity: obj.material.emissiveIntensity });
-      obj.material.emissive.setHex(0x2f6f63);
-      obj.material.emissiveIntensity = 0.22;
+      if (!obj.isMesh || !obj.material) return;
+      // 材质数组（窗户阵列多面材质）逐个处理
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!m || !m.emissive) continue;
+        saved.push({ material: m, emissive: m.emissive.getHex(), intensity: m.emissiveIntensity });
+        m.emissive.setHex(0x2f6f63);
+        m.emissiveIntensity = 0.22;
+      }
     });
   }
   function restore() {

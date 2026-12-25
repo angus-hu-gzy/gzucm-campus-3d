@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pxToWorld, pxToUnits } from '../utils/coord.js';
+import { getWindowTexture, getCurtainTexture, getWallMicroTexture, getPavingTexture, getWaterTexture, boxUVsInMeters } from './textures.js';
 
 /** 低多边形白模风格建筑体块（保留给普通教学/用房楼群）。所有网格带 userData.themeKey 以支持三主题换色。 */
 const KIND_KEYS = {
@@ -17,29 +18,19 @@ const MAT_PRESETS = {
   steel: { roughness: 0.25, metalness: 0.65, envMapIntensity: 1.2 },
   water: { roughness: 0.15, metalness: 0.2, envMapIntensity: 1.1 },
 };
-const WALL_KEYS = new Set(['teaching', 'library', 'museum', 'default']);
-
-/** 极轻程序化墙面微纹理（Canvas 分缝感，无外部贴图；共享单例控制内存） */
-let wallTexture = null;
-function getWallTexture() {
-  if (wallTexture) return wallTexture;
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 64;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, 64, 64);
-  // 极淡横向分缝 + 细噪点，避免纯色塑料感（幅度 <4%，不干扰主题配色）
-  ctx.fillStyle = 'rgba(0,0,0,0.035)';
-  for (let y = 15; y < 64; y += 16) ctx.fillRect(0, y, 64, 1);
-  ctx.fillStyle = 'rgba(0,0,0,0.02)';
-  for (let i = 0; i < 40; i++) ctx.fillRect((i * 37) % 64, (i * 23) % 64, 1, 1);
-  wallTexture = new THREE.CanvasTexture(c);
-  wallTexture.wrapS = wallTexture.wrapT = THREE.RepeatWrapping;
-  wallTexture.repeat.set(3, 2);
-  wallTexture.colorSpace = THREE.SRGBColorSpace;
-  return wallTexture;
+/** 带窗户阵列的 Box 楼体：+x/-x/+z/-z 四面真窗户贴图（UV 按米缩放不拉伸），顶/底面微纹理。
+ *  材质数组 6 项全部挂同一 themeKey，三主题换色一致。 */
+function windowedBox(width, height, depth, themeKey, color, opts = {}) {
+  const geo = boxUVsInMeters(new THREE.BoxGeometry(width, height, depth), width, height, depth);
+  const side = wallMat(themeKey, color, { windows: true, ...opts });
+  const cap = wallMat(themeKey, color, { windows: false, ...opts });
+  const m = new THREE.Mesh(geo, [side, side, cap, cap, side, side]);
+  m.castShadow = true;
+  m.userData.themeKey = themeKey;
+  return m;
 }
 
+/** 材质工厂：灰度程序化贴图 × material.color(themeKey) 着色，三主题换色准确 */
 function mat(themeKey, color, opts = {}) {
   const preset = MAT_PRESETS[themeKey] || {};
   const m = new THREE.MeshStandardMaterial({
@@ -48,9 +39,13 @@ function mat(themeKey, color, opts = {}) {
     metalness: opts.metalness ?? preset.metalness ?? 0,
   });
   if (preset.envMapIntensity != null) m.envMapIntensity = preset.envMapIntensity;
-  if (WALL_KEYS.has(themeKey)) m.map = getWallTexture();
+  if (opts.map) m.map = opts.map;
   m.userData.themeKey = themeKey;
   return m;
+}
+/** 墙面材质：窗户阵列（侧立面）/ 微纹理（屋面端头），共享单例贴图 */
+function wallMat(themeKey, color, { windows = true, ...opts } = {}) {
+  return mat(themeKey, color, { ...opts, map: windows ? getWindowTexture() : getWallMicroTexture() });
 }
 function mesh(geo, material, { x = 0, y = 0, z = 0, themeKey, cast = true, receive = false } = {}) {
   const m = new THREE.Mesh(geo, material);
@@ -97,11 +92,13 @@ function addEntranceCanopy(g, width, depth, height) {
   g.add(mesh(new THREE.BoxGeometry(canopyW * 0.6, y * 0.8, 0.3), mat('glassFrame', 0x1f7f78, { roughness: 0.4 }), { y: y * 0.4 + 0.1, z: depth / 2 + 0.25, themeKey: 'glassFrame', cast: false }));
 }
 
-/** 概览级建筑体块：主盒 + 屋顶压条 + 基座 + 楼层窗带 */
+/** 概览级建筑体块：主盒（窗户阵列）+ 屋顶压条 + 基座 + 楼层窗带 */
 function makeBlock({ width, depth, height, kind }) {
   const g = new THREE.Group();
   const kindKey = KIND_KEYS[kind] || 'default';
-  const body = mesh(new THREE.BoxGeometry(width, height, depth), mat(kindKey, 0xffffff), { y: height / 2, themeKey: kindKey, receive: true });
+  const body = windowedBox(width, height, depth, kindKey, 0xffffff, { roughness: 0.82 });
+  body.position.y = height / 2;
+  body.receiveShadow = true;
   g.add(body);
 
   const capH = Math.max(1.2, height * 0.05);
@@ -142,8 +139,8 @@ function makeFootprintBlock({ ringPx, height, kind }) {
     return geo;
   };
 
-  // 主楼体
-  const body = mesh(extrude(height), mat(kindKey, 0xffffff), { themeKey: kindKey, receive: true });
+  // 主楼体（真实轮廓挤出；侧壁 UV 默认即米坐标，窗户贴图 repeat 按米换算不拉伸）
+  const body = mesh(extrude(height), wallMat(kindKey, 0xffffff, { windows: true, roughness: 0.82 }), { themeKey: kindKey, receive: true });
   g.add(body);
   // 屋顶压条（内缩 3%，离缝 0.12m）
   const capH = Math.max(1.2, height * 0.05);
@@ -185,8 +182,8 @@ function makeFootprintBlock({ ringPx, height, kind }) {
 /** 图书馆：横向多段楼群 + 中部青绿玻璃幕墙大厅 + 白色钢格栅屋顶 + 入口台阶/广场 */
 function makeLibrary({ width, depth, height }) {
   const g = new THREE.Group();
-  const glass = mat('glass', 0x2fa89a);
-  const white = mat('library', 0xf6f2e8, { roughness: 0.8 });
+  const glass = mat('glass', 0x2fa89a, { map: getCurtainTexture() });
+  const white = wallMat('library', 0xf6f2e8, { windows: false, roughness: 0.8 });
   const roofMat = mat('roof', 0xb9b2a4, { roughness: 0.9 });
   const teal = mat('glassFrame', 0x1f7f78);
   const stepMat = mat('base', 0xc9c3b6, { roughness: 0.95 });
@@ -198,10 +195,13 @@ function makeLibrary({ width, depth, height }) {
   const wingW = width * 0.27;
   const wingH = height * 0.62;
   const wingD = depth * 0.92;
-  // 两侧翼楼
+  // 两侧翼楼（窗户阵列）
   for (const sx of [-1, 1]) {
     const x = sx * width * 0.33;
-    g.add(mesh(new THREE.BoxGeometry(wingW, wingH, wingD), white, { x, y: wingH / 2 + 2.2, themeKey: 'library', receive: true }));
+    const wing = windowedBox(wingW, wingH, wingD, 'library', 0xf6f2e8, { roughness: 0.8 });
+    wing.position.set(x, wingH / 2 + 2.2, 0);
+    wing.receiveShadow = true;
+    g.add(wing);
     // 竖向青绿窗带
     const nWin = 5;
     for (let i = 0; i < nWin; i++) {
@@ -221,11 +221,13 @@ function makeLibrary({ width, depth, height }) {
     }
   }
 
-  // 中部大厅（青绿玻璃幕墙）
+  // 中部大厅（青绿玻璃幕墙：竖梃网格贴图 + 高反光）
   const hallW = width * 0.3;
   const hallH = height;
   const hallD = depth * 0.8;
-  g.add(mesh(new THREE.BoxGeometry(hallW, hallH, hallD), glass, { y: hallH / 2 + 2.2, themeKey: 'glass', receive: true }));
+  const hallGeo = boxUVsInMeters(new THREE.BoxGeometry(hallW, hallH, hallD), hallW, hallH, hallD);
+  const hall = mesh(hallGeo, glass, { y: hallH / 2 + 2.2, themeKey: 'glass', receive: true });
+  g.add(hall);
   // 大厅正面上沿的横梁/檐口
   g.add(mesh(new THREE.BoxGeometry(hallW * 1.04, 2.0, hallD * 1.04), white, { y: hallH + 1.4, themeKey: 'library' }));
   // 大厅玻璃幕墙竖框
@@ -242,15 +244,16 @@ function makeLibrary({ width, depth, height }) {
   }
   // 入口前台阶 + 广场（收窄：东侧临秀坎涌湖面，广场不外扩出基座范围，避免压河）
   g.add(mesh(new THREE.BoxGeometry(hallW * 1.4, 1.6, 5), stepMat, { y: 0.8, z: hallD / 2 + 3.2, themeKey: 'base', receive: true }));
-  g.add(mesh(new THREE.BoxGeometry(width * 0.92, 0.5, 6), mat('plaza', 0xdfe3e1, { roughness: 0.95 }), { y: 0.25, z: depth * 0.5 + 3.5, themeKey: 'plaza', receive: true }));
+  const libPlazaGeo = boxUVsInMeters(new THREE.BoxGeometry(width * 0.92, 0.5, 6), width * 0.92, 0.5, 6);
+  g.add(mesh(libPlazaGeo, mat('plaza', 0xdfe3e1, { roughness: 0.95, map: getPavingTexture() }), { y: 0.25, z: depth * 0.5 + 3.5, themeKey: 'plaza', receive: true }));
   return g;
 }
 
 /** 广东中医药博物馆：中高侧矮 + 正面青绿玻璃幕墙 + 白色十字构架 + 入口雨棚 + 宽台阶 */
 function makeMuseum({ width, depth, height }) {
   const g = new THREE.Group();
-  const white = mat('museum', 0xf0ebe0, { roughness: 0.82 });
-  const glass = mat('glass', 0x2fa89a);
+  const whiteCap = wallMat('museum', 0xf0ebe0, { windows: false, roughness: 0.82 });
+  const glass = mat('glass', 0x2fa89a, { map: getCurtainTexture() });
   const teal = mat('glassFrame', 0x1f7f78);
   const stepMat = mat('base', 0xc9c3b6, { roughness: 0.95 });
   const roofMat = mat('roof', 0xb9b2a4, { roughness: 0.9 });
@@ -260,12 +263,16 @@ function makeMuseum({ width, depth, height }) {
 
   const towerW = width * 0.42;
   const towerD = depth * 0.92;
-  // 中央塔楼
-  g.add(mesh(new THREE.BoxGeometry(towerW, height, towerD), white, { y: height / 2 + 2.2, themeKey: 'museum', receive: true }));
-  // 正面玻璃幕墙
-  g.add(mesh(new THREE.BoxGeometry(towerW * 0.8, height * 0.7, 0.8), glass, { y: height * 0.45 + 2.2, z: towerD / 2 + 0.2, themeKey: 'glass', cast: false }));
+  // 中央塔楼（窗户阵列）
+  const tower = windowedBox(towerW, height, towerD, 'museum', 0xf0ebe0, { roughness: 0.82 });
+  tower.position.y = height / 2 + 2.2;
+  tower.receiveShadow = true;
+  g.add(tower);
+  // 正面玻璃幕墙（竖梃网格贴图）
+  const cwGeo = boxUVsInMeters(new THREE.BoxGeometry(towerW * 0.8, height * 0.7, 0.8), towerW * 0.8, height * 0.7, 0.8);
+  g.add(mesh(cwGeo, glass, { y: height * 0.45 + 2.2, z: towerD / 2 + 0.2, themeKey: 'glass', cast: false }));
   // 塔顶挑檐
-  g.add(mesh(new THREE.BoxGeometry(towerW * 1.08, 2.4, towerD * 1.05), white, { y: height + 2.6, themeKey: 'museum' }));
+  g.add(mesh(new THREE.BoxGeometry(towerW * 1.08, 2.4, towerD * 1.05), whiteCap, { y: height + 2.6, themeKey: 'museum' }));
 
   // 白色“十字”构架
   const crossY = height * 0.62 + 2.2;
@@ -287,7 +294,10 @@ function makeMuseum({ width, depth, height }) {
   const wingD = depth * 0.86;
   for (const sx of [-1, 1]) {
     const x = sx * width * 0.35;
-    g.add(mesh(new THREE.BoxGeometry(wingW, wingH, wingD), white, { x, y: wingH / 2 + 2.2, themeKey: 'museum', receive: true }));
+    const wing = windowedBox(wingW, wingH, wingD, 'museum', 0xf0ebe0, { roughness: 0.82 });
+    wing.position.set(x, wingH / 2 + 2.2, 0);
+    wing.receiveShadow = true;
+    g.add(wing);
     g.add(mesh(new THREE.BoxGeometry(wingW * 1.03, 1.6, wingD * 1.03), roofMat, { x, y: wingH + 2.6, themeKey: 'roof' }));
     for (let i = 0; i < 3; i++) {
       for (const side of [-1, 1]) {
@@ -322,7 +332,8 @@ function makeMottoStone({ width }) {
 /** 一河两岸：蓝色水带 + 白色石栏杆 + 岸边步道 + 两侧绿化 */
 function makeRiver({ width }) {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.BoxGeometry(width, 0.8, 10), mat('water', 0x7faec6, { roughness: 0.3, metalness: 0.1 }), { y: 0.4, themeKey: 'water', cast: false, receive: true }));
+  const waterGeo = boxUVsInMeters(new THREE.BoxGeometry(width, 0.8, 10), width, 0.8, 10);
+  g.add(mesh(waterGeo, mat('water', 0x7faec6, { roughness: 0.3, metalness: 0.1, map: getWaterTexture() }), { y: 0.4, themeKey: 'water', cast: false, receive: true }));
   for (const sx of [-1, 1]) {
     g.add(mesh(new THREE.BoxGeometry(width * 1.02, 1.4, 1.6), mat('railing', 0xffffff, { roughness: 0.7 }), { y: 1.4, z: sx * 5.8, themeKey: 'railing' }));
   }

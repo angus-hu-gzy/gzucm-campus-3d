@@ -13,6 +13,7 @@
 - 校园轮廓只含教学区（药王山/图书馆/博物馆/楼群/秀坎涌），排除校外 3 个运动场与广药路以南地块；路网只用图上真实路名（红棉路/芒果路/榕荫路/香樟路/玉兰路/蒲影路 + 4 条边界路）。
 - 22 栋建筑逐点读图对齐（网格放大工具 `scripts/_gridcrop.mjs`），叠图验证 `ortho-verify.png`；其中 **18 栋已挂 OSM 真实轮廓 `footprintPx`**（Overpass way polygon，`scripts/osm-footprints.mjs` 拉取转换，ExtrudeGeometry 挤出 U/L/折线/圆角真实楼体）。
 - 地形：药王山双层台地绿坡、秀坎涌两座人行小桥；PCFSoft 阴影 + normalBias 根除地面摩尔纹。
+- **软装精修（零外部资源）**：渐变天空穹顶（ShaderMaterial 天顶→地平线，随三主题换色并与 fog 融合）；全部程序化 Canvas 灰度贴图 × themeKey 着色——教学楼真窗户阵列（窗框/玻璃反光/分缝，UV 按米缩放不拉伸）、图书馆/博物馆幕墙竖梃网格、沥青微颗粒、广场/桥面地砖、草地微纹理、外围地面淡网格；秀坎涌水波 UV 缓慢滚动；40 盏 InstancedMesh 路灯沿红棉路/香樟路等成排（避让路面/水体/树木/建筑）+ 西北广中医路/东南广药路两座校门门楼（横梁净空 ≥6m 不堵第一人称，均不进碰撞体）。
 - **5 个核心地标**：图书馆 (642,308)、广东中医药博物馆 (568,330)——方位以正射图为准（博物馆在西/左，图书馆在东/右）；一河两岸 (606,396) 贴合秀坎涌主道；校训石 (625,360)、同心园 (492,352) 图上无标注，`confidence: estimated`，卡片显示"位置为估算，待核对"。
 - 详细校准记录见仓库外的 `spec.md` §12/15/17/19/20/21。
 
@@ -21,7 +22,7 @@
 ```bash
 npm.cmd install
 npm.cmd run dev        # 本地开发 http://127.0.0.1:5173/
-npm.cmd run build      # 构建到 dist/（three 引擎独立分包，业务包 ~77kB）
+npm.cmd run build      # 构建到 dist/（three 引擎独立分包，业务包 ~89kB）
 npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
 ```
 
@@ -96,6 +97,8 @@ src/
   world/buildings.js      建筑体块 + 图书馆/博物馆/景观专用造型 + computeBounds
   world/glbUpgrade.js     GLB 精模替换接口（懒加载 GLTFLoader，静默回退）
   world/trees.js          低多边形树木
+  world/textures.js       程序化灰度 Canvas 纹理库（窗户/幕墙/沥青/铺装/草地/水波 + UV 工具，V2 软装）
+  world/props.js          路灯 InstancedMesh + 校门门楼（挂 themeKey，不进碰撞体，V2 软装）
   world/signposts.js      外围方位路牌（CSS2D 悬浮，轨道远/中景可见，零 Mesh 不进碰撞，V2-4）
   controls/orbit.js       轨道相机（阻尼/触屏）
   controls/walk.js        第一人称（WASD/摇杆共用管线/碰撞/边界/PointerLock 兜底拖拽/触控平滑视角）
@@ -125,12 +128,13 @@ debug/                    调试产物（gitignore）
 - [x] V2-1 全校 22 栋楼宇信息卡片（verify 扩到 30 项）
 - [x] V2-3 移动端第一人称触控虚拟摇杆与手势优化（mobile-walk-check 19 项）
 - [x] V2-4 直达分享链接 + 外围方位路牌 + 触控细节打磨（verify 38 项 / mobile-walk 23 项，含出生帧误弹卡修复）
+- [x] V2-5 去毛胚软装精修（天空穹顶/程序化贴图/水波/路灯/校门，零外部资源，验收基线全保持）
 
 ## 已知事项
 
 - 校训石/同心园位置为估算（`estimated`），待实地核对；其余坐标为正射图读数（精度约 ±8 m）。
 - 第一人称碰撞用造型 AABB 近似，概览级漫游够用。
-- three 引擎包 ~670kB（gzip ~168kB）为引擎本体，已与业务代码（~77kB）分离缓存。
+- three 引擎包 ~670kB（gzip ~169kB）为引擎本体，已与业务代码（~89kB）分离缓存；软装纹理全部运行时 Canvas 生成，零网络请求。
 
 ## 部署
 
