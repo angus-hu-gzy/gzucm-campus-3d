@@ -97,7 +97,20 @@ async function main() {
     },
   });
 
-  const buildingHover = createBuildingHover({ camera, domElement: renderer.domElement, buildings });
+  const buildingHover = createBuildingHover({
+    camera,
+    domElement: renderer.domElement,
+    buildings,
+    // 轨道模式点击场景建筑 → 弹该建筑信息卡片（V2-1）
+    onClickBuilding: (id) => {
+      const b = (layout.buildings || []).find((x) => x.id === id);
+      if (b) {
+        card.openBuilding(b);
+        list.setActive(null);
+        registry.highlight(null);
+      }
+    },
+  });
   const hintbar = createHintbar();
   hintbar.setMode('orbit');
 
@@ -120,10 +133,10 @@ async function main() {
     buildingHover.clear();
     fly(lm);
   };
-  // 搜索选中普通建筑：按包围盒飞行聚焦 + 高亮 + 名称浮标
+  // 搜索选中普通建筑：按包围盒飞行聚焦 + 高亮 + 名称浮标 + 信息卡片（V2-1）
   const focusBuilding = (b) => {
     switchToOrbit();
-    card.close();
+    card.openBuilding(b);
     list.setActive(null);
     registry.highlight(null);
     const bd = bounds[b.id];

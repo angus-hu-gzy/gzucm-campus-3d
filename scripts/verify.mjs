@@ -305,6 +305,57 @@ const focusState = await page.evaluate(() => {
 });
 check('搜索飞行聚焦医工楼+高亮', focusState.camDist < 260 && focusState.tip === '医工楼' && focusState.tipShown && focusState.mode === 'orbit', JSON.stringify(focusState));
 
+// 9b-2. V2-1：搜索选中建筑后弹出信息卡片（含院系标签与核实状态）
+const gongkeCard = await page.evaluate(() => ({
+  open: document.getElementById('landmark-card').classList.contains('is-open'),
+  title: document.querySelector('#landmark-card h2').textContent,
+  kind: document.querySelector('#landmark-card .card-kind').textContent,
+  summary: document.querySelector('#landmark-card .card-summary').textContent,
+  depts: [...document.querySelectorAll('#landmark-card .card-dept')].map((e) => e.textContent),
+  conf: document.querySelector('#landmark-card .card-confidence').textContent,
+}));
+check('V2-1 医工楼信息卡片', gongkeCard.open && gongkeCard.title === '医工楼' && gongkeCard.kind === '校园建筑' && gongkeCard.depts.includes('医学信息工程学院') && gongkeCard.summary.includes('生物医学工程') && gongkeCard.conf === '官网核实', JSON.stringify(gongkeCard));
+
+// 9b-3. V2-1：点击场景内普通建筑（大会堂）弹卡。复用悬停测试的投影采样法找命中点。
+await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const bd = g.bounds['b-dahuitang'];
+  const cx = (bd.min[0] + bd.max[0]) / 2;
+  const cz = (bd.min[2] + bd.max[2]) / 2;
+  g.modes.setOrbitView({ targetPosition: [cx, 10, cz], distance: 150, azimuth: Math.PI * 0.9, polar: 0.9 }, true);
+});
+let hallCard = {};
+for (let i = 0; i < 30; i++) {
+  await page.waitForTimeout(400);
+  const pt = await page.evaluate(() => {
+    const g = window.__GZUCM__;
+    const bd = g.bounds['b-dahuitang'];
+    const cx = (bd.min[0] + bd.max[0]) / 2;
+    const cz = (bd.min[2] + bd.max[2]) / 2;
+    const sx = bd.max[0] - bd.min[0];
+    const sz = bd.max[2] - bd.min[2];
+    for (const [fx, fz] of [[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]]) {
+      const v = g.camera.position.clone().set(cx + fx * sx, bd.max[1] * 0.95, cz + fz * sz).project(g.camera);
+      const x = ((v.x + 1) / 2) * window.innerWidth;
+      const y = ((1 - v.y) / 2) * window.innerHeight;
+      if (x < 40 || x > window.innerWidth - 40 || y < 60 || y > window.innerHeight - 60) continue;
+      if (g.buildingHover.pickAt(x, y)?.name === 'b-dahuitang') return { x, y };
+    }
+    return null;
+  });
+  if (!pt) continue;
+  await page.mouse.click(pt.x, pt.y);
+  await page.waitForTimeout(250);
+  hallCard = await page.evaluate(() => ({
+    open: document.getElementById('landmark-card').classList.contains('is-open'),
+    title: document.querySelector('#landmark-card h2').textContent,
+    kind: document.querySelector('#landmark-card .card-kind').textContent,
+    conf: document.querySelector('#landmark-card .card-confidence').textContent,
+  }));
+  if (hallCard.open && hallCard.title === '大会堂') break;
+}
+check('V2-1 点击大会堂弹建筑卡片', hallCard.open && hallCard.title === '大会堂' && hallCard.kind === '校园建筑' && hallCard.conf === '信息为估算，待核对', JSON.stringify(hallCard));
+
 // 9c. 回到全景：复位到初始鸟瞰机位并清除高亮/卡片
 await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-action="overview"]').click());
 await page.waitForTimeout(2000); // 平滑飞行阻尼到位

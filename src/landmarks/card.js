@@ -1,5 +1,6 @@
 /**
- * 地标简介卡片：名称 + 一段简介 + 来源链接。
+ * 信息卡片：兼容"核心地标"与"校园建筑"两类。
+ * 地标：名称 + 简介 + tags + 坐标置信度；建筑：楼名 + 简介 + 入驻院系标签 + 核实状态 + 来源。
  */
 export function createCard() {
   const root = document.createElement('div');
@@ -43,6 +44,8 @@ export function createCard() {
         font-size: 16px;
         font-weight: 700;
         letter-spacing: .02em;
+        flex: 1;
+        min-width: 0;
       }
       #landmark-card .card-close {
         border: none;
@@ -70,6 +73,31 @@ export function createCard() {
         color: #6b7a84;
       }
       #landmark-card .card-tag {
+        background: #e8f1ee;
+        color: #2f6f63;
+        border-radius: 999px;
+        padding: 2px 8px;
+      }
+      #landmark-card .card-kind {
+        flex: none;
+        font-size: 10px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 2px 8px;
+        background: #2f6f63;
+        color: #fff;
+      }
+      #landmark-card .card-kind.is-building {
+        background: #5a6a75;
+      }
+      #landmark-card .card-departments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0 0 10px;
+      }
+      #landmark-card .card-dept {
+        font-size: 11px;
         background: #e8f1ee;
         color: #2f6f63;
         border-radius: 999px;
@@ -112,9 +140,11 @@ export function createCard() {
     </style>
     <div class="card-title">
       <h2></h2>
+      <span class="card-kind"></span>
       <button class="card-close" type="button" aria-label="关闭">×</button>
     </div>
     <p class="card-summary"></p>
+    <div class="card-departments"></div>
     <div class="card-meta">
       <span class="card-tags"></span>
       <span class="card-confidence"></span>
@@ -124,7 +154,9 @@ export function createCard() {
   document.body.appendChild(root);
 
   const titleEl = root.querySelector('h2');
+  const kindEl = root.querySelector('.card-kind');
   const summaryEl = root.querySelector('.card-summary');
+  const departmentsEl = root.querySelector('.card-departments');
   const tagsEl = root.querySelector('.card-tags');
   const confidenceEl = root.querySelector('.card-confidence');
   const sourceEl = root.querySelector('.card-source');
@@ -136,19 +168,46 @@ export function createCard() {
     titleEl.textContent = lm.name;
     summaryEl.textContent = lm.summary || '';
     tagsEl.textContent = (lm.tags || []).join(' · ');
-    // 坐标置信度：estimated 提示待核对；ortho-osm/verified 标注正射图校准
+    // 类别徽章：核心地标 / 校园建筑（openBuilding 传入 isBuilding）
+    const isBuilding = !!lm.isBuilding;
+    kindEl.textContent = isBuilding ? '校园建筑' : '核心地标';
+    kindEl.classList.toggle('is-building', isBuilding);
+    // 入驻院系标签（建筑卡片）
+    departmentsEl.innerHTML = '';
+    for (const d of lm.departments || []) {
+      const s = document.createElement('span');
+      s.className = 'card-dept';
+      s.textContent = d;
+      departmentsEl.appendChild(s);
+    }
+    departmentsEl.style.display = (lm.departments || []).length ? '' : 'none';
+    // 置信度：建筑用"信息为估算/官网核实"，地标用"位置为估算/正射图校准"
     const est = lm.confidence === 'estimated';
-    confidenceEl.textContent = est ? '位置为估算，待核对' : '正射图校准';
+    confidenceEl.textContent = est
+      ? (isBuilding ? '信息为估算，待核对' : '位置为估算，待核对')
+      : (isBuilding ? '官网核实' : '正射图校准');
     confidenceEl.classList.toggle('is-estimated', est);
     confidenceEl.style.display = lm.confidence ? '' : 'none';
     sourceEl.href = lm.source || '#';
     root.classList.add('is-open');
     document.body.classList.add('card-open');
   }
+  /** 打开校园建筑卡片（layout.buildings 项：label/summary/departments/source/confidence） */
+  function openBuilding(b) {
+    open({
+      name: b.label,
+      summary: b.summary,
+      departments: b.departments,
+      source: b.source,
+      confidence: b.confidence,
+      tags: [],
+      isBuilding: true,
+    });
+  }
   function close() {
     root.classList.remove('is-open');
     document.body.classList.remove('card-open');
   }
 
-  return { open, close, root };
+  return { open, openBuilding, close, root };
 }

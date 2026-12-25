@@ -751,7 +751,13 @@
       ],
       "height": 46,
       "rotation": 15,
-      "kind": "library"
+      "kind": "library",
+      "summary": "校区学习与文献中心，白色楼群横向展开，中部为青绿色玻璃幕墙大厅，前有开阔广场与台阶。位于博物馆东侧，东临秀坎涌。",
+      "departments": [
+        "图书馆"
+      ],
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "confidence": "verified"
     },
     {
       "id": "b-museum",
@@ -766,7 +772,13 @@
       ],
       "height": 34,
       "rotation": 20,
-      "kind": "museum"
+      "kind": "museum",
+      "summary": "全国高校首批国家二级博物馆，建筑中部高、两侧低，青绿色玻璃幕墙配白色构架，集中展示中医药文化。位于图书馆西侧、药王山东麓。",
+      "departments": [
+        "广东中医药博物馆"
+      ],
+      "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
+      "confidence": "verified"
     },
     {
       "id": "b-xinyao",
@@ -848,7 +860,13 @@
           95.4
         ]
       ],
-      "footprintSource": "osm:way/306989509"
+      "footprintSource": "osm:way/306989509",
+      "departments": [
+        "新药研发"
+      ],
+      "summary": "承担学校中药与新药开发相关科研工作的专业研究机构。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "estimated"
     },
     {
       "id": "b-yaoke1",
@@ -882,7 +900,13 @@
           151.6
         ]
       ],
-      "footprintSource": "osm:way/306989498"
+      "footprintSource": "osm:way/306989498",
+      "departments": [
+        "中药学院"
+      ],
+      "summary": "中药学院核心教学与科研大楼组团，分布有药理、药物化学、药剂学及中药资源等学科科研实验室与教研室。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-yaoke2",
@@ -916,7 +940,13 @@
           167.4
         ]
       ],
-      "footprintSource": "osm:way/306989486"
+      "footprintSource": "osm:way/306989486",
+      "departments": [
+        "中药学院"
+      ],
+      "summary": "中药学院核心教学与科研大楼组团，分布有药理、药物化学、药剂学及中药资源等学科科研实验室与教研室。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-yaoke3",
@@ -950,7 +980,13 @@
           208.7
         ]
       ],
-      "footprintSource": "osm:way/306989478"
+      "footprintSource": "osm:way/306989478",
+      "departments": [
+        "中药学院"
+      ],
+      "summary": "中药学院核心教学与科研大楼组团，分布有药理、药物化学、药剂学及中药资源等学科科研实验室与教研室。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-gongke",
@@ -1008,7 +1044,14 @@
           105.5
         ]
       ],
-      "footprintSource": "osm:way/306989512"
+      "footprintSource": "osm:way/306989512",
+      "departments": [
+        "医学信息工程学院",
+        "现代教育技术中心"
+      ],
+      "summary": "医学信息工程学院及现代教育技术中心（信息中心服务网点）所在地，开展生物医学工程、医学信息工程及中医药人工智能等教学科研。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-jiaoxue",
@@ -1162,7 +1205,13 @@
           214.9
         ]
       ],
-      "footprintSource": "osm:way/306989515"
+      "footprintSource": "osm:way/306989515",
+      "departments": [
+        "公共教学"
+      ],
+      "summary": "大学城校区主要公共教学楼之一，承担各学院日常本科与研究生课堂教学。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "estimated"
     },
     {
       "id": "b-jiepo",
@@ -1208,7 +1257,13 @@
           219
         ]
       ],
-      "footprintSource": "osm:way/306989460"
+      "footprintSource": "osm:way/306989460",
+      "departments": [
+        "基础医学院人体解剖学系"
+      ],
+      "summary": "专用于人体解剖学实验、局部解剖学教学及标本陈列的专业实验楼宇。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-jichu",
@@ -1266,7 +1321,13 @@
           249.4
         ]
       ],
-      "footprintSource": "osm:way/306989455"
+      "footprintSource": "osm:way/306989455",
+      "departments": [
+        "基础医学院"
+      ],
+      "summary": "基础医学院主要教学、办公与科研实验楼，承担中西医基础核心课程及实验教学。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-renwen",
@@ -1281,7 +1342,15 @@
       ],
       "height": 34,
       "rotation": 0,
-      "kind": "teaching"
+      "kind": "teaching",
+      "departments": [
+        "马克思主义学院",
+        "外国语学院",
+        "医学人文研究院"
+      ],
+      "summary": "马克思主义学院、外国语学院等教学办公楼，承担全校思政、外语等公共人文课程及报告厅学术活动。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-jingli",
@@ -1319,7 +1388,13 @@
           321
         ]
       ],
-      "footprintSource": "osm:way/306989446"
+      "footprintSource": "osm:way/306989446",
+      "departments": [
+        "公共卫生与管理学院"
+      ],
+      "summary": "公共卫生与管理学院主要教学与办公场所，涵盖公共事业管理、健康服务与管理、国际经济与贸易、应用心理学等专业。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-bangong",
@@ -1361,7 +1436,13 @@
           148.7
         ]
       ],
-      "footprintSource": "osm:way/306989516"
+      "footprintSource": "osm:way/306989516",
+      "departments": [
+        "行政办公"
+      ],
+      "summary": "大学城校区综合行政与管理办公楼宇。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "estimated"
     },
     {
       "id": "b-huli",
@@ -1407,7 +1488,13 @@
           211.4
         ]
       ],
-      "footprintSource": "osm:way/255393903"
+      "footprintSource": "osm:way/255393903",
+      "departments": [
+        "护理学院"
+      ],
+      "summary": "护理学院教学与办公综合楼，内设护理技能教学实验示范中心、模拟病区及示教室。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-zhenjiu",
@@ -1457,7 +1544,14 @@
           260.5
         ]
       ],
-      "footprintSource": "osm:way/306989517"
+      "footprintSource": "osm:way/306989517",
+      "departments": [
+        "针灸康复临床医学院",
+        "华南针灸研究中心"
+      ],
+      "summary": "针灸康复临床医学院与华南针灸研究中心所在地，承担针灸推拿、康复医学教学及专业科研实验。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-yike",
@@ -1567,7 +1661,13 @@
           335.5
         ]
       ],
-      "footprintSource": "osm:way/306989518"
+      "footprintSource": "osm:way/306989518",
+      "departments": [
+        "科技创新中心"
+      ],
+      "summary": "校区重要科研综合体，广州中医药大学科技创新中心（大学城校区）及大型仪器共享平台所在区域。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-guoji",
@@ -1641,7 +1741,13 @@
           418
         ]
       ],
-      "footprintSource": "osm:way/306989520"
+      "footprintSource": "osm:way/306989520",
+      "departments": [
+        "国际交流"
+      ],
+      "summary": "位于国际学院北侧的配套教学与国际交流楼宇。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "estimated"
     },
     {
       "id": "b-guojixueyuan",
@@ -1735,7 +1841,13 @@
           496
         ]
       ],
-      "footprintSource": "osm:way/306989519"
+      "footprintSource": "osm:way/306989519",
+      "departments": [
+        "国际学院"
+      ],
+      "summary": "国际学院所在地，负责来华留学生及港澳台学生的招生、培养与日常管理。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "verified"
     },
     {
       "id": "b-dahuitang",
@@ -1865,7 +1977,13 @@
           388.2
         ]
       ],
-      "footprintSource": "osm:way/306989521"
+      "footprintSource": "osm:way/306989521",
+      "departments": [
+        "公共礼堂"
+      ],
+      "summary": "学校举办开学/毕业典礼、大型学术报告及文艺活动的主要礼堂空间。",
+      "source": "https://www.gzucm.edu.cn/",
+      "confidence": "estimated"
     },
     {
       "id": "b-weiming1",
@@ -1881,7 +1999,12 @@
       "height": 34,
       "rotation": 0,
       "kind": "teaching",
-      "confidence": "estimated"
+      "confidence": "estimated",
+      "departments": [
+        "公共教学"
+      ],
+      "summary": "教学楼群配套教学用房（具体楼栋名称待实地核对）。",
+      "source": "https://www.gzucm.edu.cn/"
     },
     {
       "id": "b-weiming2",
@@ -1940,7 +2063,12 @@
           184.9
         ]
       ],
-      "footprintSource": "osm:way/306989513"
+      "footprintSource": "osm:way/306989513",
+      "departments": [
+        "公共教学"
+      ],
+      "summary": "教学楼群配套教学用房（具体楼栋名称待实地核对）。",
+      "source": "https://www.gzucm.edu.cn/"
     },
     {
       "id": "b-weiming3",
@@ -1999,7 +2127,12 @@
           176.4
         ]
       ],
-      "footprintSource": "osm:way/306989514"
+      "footprintSource": "osm:way/306989514",
+      "departments": [
+        "公共教学"
+      ],
+      "summary": "教学楼群配套教学用房（具体楼栋名称待实地核对）。",
+      "source": "https://www.gzucm.edu.cn/"
     }
   ],
   "bridges": [

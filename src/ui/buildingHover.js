@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 
-export function createBuildingHover({ camera, domElement, buildings }) {
+export function createBuildingHover({ camera, domElement, buildings, onClickBuilding }) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let interactive = true;
@@ -99,8 +99,25 @@ export function createBuildingHover({ camera, domElement, buildings }) {
     clear();
   }
 
+  // 点击建筑（区别于拖拽：按下/抬起位移 <5px 才算点击）→ 回调弹信息卡片
+  let downPos = null;
+  function onPointerDownTrack(e) {
+    if (!interactive || e.button !== 0) return;
+    downPos = [e.clientX, e.clientY];
+  }
+  function onPointerUpTrack(e) {
+    if (!interactive || !downPos || e.button !== 0) return;
+    const moved = Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]);
+    downPos = null;
+    if (moved > 5) return; // 拖拽旋转不触发
+    const group = pickAt(e.clientX, e.clientY);
+    if (group) onClickBuilding?.(group.name);
+  }
+
   domElement.addEventListener('pointermove', onPointerMove);
   domElement.addEventListener('pointerleave', onPointerLeave);
+  domElement.addEventListener('pointerdown', onPointerDownTrack);
+  domElement.addEventListener('pointerup', onPointerUpTrack);
 
   return {
     tip,
