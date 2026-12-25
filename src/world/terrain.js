@@ -71,10 +71,12 @@ export function buildTerrain(layout) {
   const outline = layout.campus.outlinePx.map(([px, py]) => pxToWorld(px, py));
   group.add(polyGeometry(outline, 0.02, themeColors.campus, 'campus'));
 
-  // 绿地
+  // 绿地（receiveShadow=false：绿地不参与阴影采样，根除远景大斜视角下的阴影条纹/acne）
   for (const g of layout.greenZones || []) {
     const pts = g.pointsPx.map(([px, py]) => pxToWorld(px, py));
-    group.add(polyGeometry(pts, 0.06, themeColors.green, 'green'));
+    const lawn = polyGeometry(pts, 0.06, themeColors.green, 'green');
+    lawn.receiveShadow = false;
+    group.add(lawn);
     // 药王山：2 层低多边形台地绿坡（向质心逐级内缩抬升，增强中部起伏；
     // 占地不出绿地多边形，不侵占道路/同心园/博物馆）
     if (g.id === 'green-yaowang') {
@@ -94,8 +96,8 @@ export function buildTerrain(layout) {
         tm.polygonOffsetUnits = -1;
         const m = new THREE.Mesh(geo, tm);
         m.position.y = t.y;
-        m.castShadow = false; // 台地不投影，消除远景斜视条纹
-        m.receiveShadow = true;
+        m.castShadow = false; // 台地不投影也不接收阴影，消除远景斜视条纹
+        m.receiveShadow = false;
         m.userData.themeKey = 'green';
         group.add(m);
       }
