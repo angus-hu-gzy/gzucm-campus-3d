@@ -210,6 +210,8 @@ async function main() {
       hintbar.setMode(id);
       topbar.setMode(id);
       touchControls.setMode(id);
+      // 出生点可能恰在某地标触发圈内：首帧静默同步 approached，不自动弹卡（V2-4 修复）
+      if (id === 'walk') registry.syncApproach(modes.walk.getPosition());
     },
     onThemeChange: (id) => {
       themes.apply(id);

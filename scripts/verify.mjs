@@ -52,8 +52,17 @@ check('卡片标题正确', (await page.locator('#landmark-card h2').textContent
 
 // 3. 切第一人称 → 相机位置变化（按 W）。用 evaluate 点击按钮：headless 下 locator 真实点击
 //    会触发 canvas requestPointerLock 且指针捕获使后续 locator 点击被拦截。
+//    先关掉步骤 2 打开的图书馆卡片，隔离"出生帧误弹卡"断言（残留卡片不属于本项）
+await page.evaluate(() => document.querySelector('#landmark-card .card-close').click());
+await page.waitForTimeout(150);
 await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="walk"]').click());
 await page.waitForTimeout(200);
+// 3a. V2-4 修复：切入第一人称出生帧不得自动弹卡（出生点可能在触发圈内，需静默同步）
+const spawnCard = await page.evaluate(() => ({
+  cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
+  mode: window.__GZUCM__.modes.mode,
+}));
+check('切入第一人称不自动弹卡', spawnCard.mode === 'walk' && !spawnCard.cardOpen, JSON.stringify(spawnCard));
 const before = await page.evaluate(() => window.__GZUCM__.camera.position.toArray());
 await page.keyboard.down('KeyW');
 await page.waitForTimeout(600);

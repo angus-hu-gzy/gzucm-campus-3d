@@ -66,11 +66,11 @@ npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
 ```bash
 node scripts/coord-check.mjs    # 坐标换算/方位/尺度/轮廓内外/包围盒相交 自检（无需 preview）
 node scripts/layout-check.mjs   # 建筑两两不相交/四角在轮廓内/河道净距/景观不穿模（无需 preview）
-node scripts/verify.mjs         # 37 项交互验收：列表/卡片/行走/碰撞/走近/主题/悬停/提示条/搜索/全景/小屏响应式 + V2-4 路牌/直达链接/分享
+node scripts/verify.mjs         # 38 项交互验收：列表/卡片/行走/碰撞/走近/主题/悬停/提示条/搜索/全景/小屏响应式 + V2-4 路牌/直达链接/分享/出生帧不弹卡
 node scripts/ux-check.mjs       # 出生点/拖拽兜底/卡片-小地图联动/控制台零报错（截图到 debug/）
 node scripts/scenic-check.mjs   # 景观地标 themeKey/三主题换色/走近触发/通路采样
 node scripts/glb-check.mjs      # GLB 替换成功 + 失败静默回退
-node scripts/mobile-walk-check.mjs  # V2-3/2-4 移动端 22 项：390×844 触控摇杆/转视角/双指隔离/碰撞/卡片协调/防穿透误触/提示条恢复
+node scripts/mobile-walk-check.mjs  # V2-3/2-4 移动端 23 项：390×844 触控摇杆/转视角/双指隔离/碰撞/卡片协调/防穿透误触/提示条恢复/出生圈内不弹卡
 ```
 
 截图/读图工具：`scripts/_gridcrop.mjs`（网格放大读图）、`_overlay.mjs`（叠图验证）、`_annotate.mjs`、`_overview.mjs`、`shot-landmarks.mjs`（三主题截图）。
@@ -124,7 +124,7 @@ debug/                    调试产物（gitignore）
 - [x] M6 测试、构建与部署（25 项验收 + 5 套自检脚本 + three 分包 + GitHub Pages 上线）
 - [x] V2-1 全校 22 栋楼宇信息卡片（verify 扩到 30 项）
 - [x] V2-3 移动端第一人称触控虚拟摇杆与手势优化（mobile-walk-check 19 项）
-- [x] V2-4 直达分享链接 + 外围方位路牌 + 触控细节打磨（verify 扩到 37 项 / mobile-walk 22 项）
+- [x] V2-4 直达分享链接 + 外围方位路牌 + 触控细节打磨（verify 38 项 / mobile-walk 23 项，含出生帧误弹卡修复）
 
 ## 已知事项
 

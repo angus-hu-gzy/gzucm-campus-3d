@@ -164,6 +164,17 @@ export function createLandmarkRegistry({ scene, camera, landmarks, domElement, o
     labelRenderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  /** 玩家是否处于某地标的走近触发圈内（建筑按到造型 AABB 距离 <12m；景点按中心距 <22m） */
+  function isInsideTrigger(it, playerPos) {
+    const bd = bounds[it.data.id] || bounds[`b-${it.data.id}`];
+    if (bd && bd.min && bd.max) {
+      const dx = Math.max(bd.min[0] - playerPos.x, 0, playerPos.x - bd.max[0]);
+      const dz = Math.max(bd.min[2] - playerPos.z, 0, playerPos.z - bd.max[2]);
+      return Math.hypot(dx, dz) < 12; // 距造型外墙 12m 内
+    }
+    return Math.hypot(playerPos.x - it.position.x, playerPos.z - it.position.z) < 22;
+  }
+
   return {
     items,
     labelRenderer,
@@ -176,21 +187,21 @@ export function createLandmarkRegistry({ scene, camera, landmarks, domElement, o
      *  按中心距离判定会永远无法触发）；景点类仍按到中心距离 22m。 */
     checkApproach(playerPos) {
       for (const it of items) {
-        const bd = bounds[it.data.id] || bounds[`b-${it.data.id}`];
-        let inside;
-        if (bd && bd.min && bd.max) {
-          const dx = Math.max(bd.min[0] - playerPos.x, 0, playerPos.x - bd.max[0]);
-          const dz = Math.max(bd.min[2] - playerPos.z, 0, playerPos.z - bd.max[2]);
-          inside = Math.hypot(dx, dz) < 12; // 距造型外墙 12m 内
-        } else {
-          inside = Math.hypot(playerPos.x - it.position.x, playerPos.z - it.position.z) < 22;
-        }
+        const inside = isInsideTrigger(it, playerPos);
         if (inside && !it.approached) {
           it.approached = true;
           onApproach?.(it.data);
         } else if (!inside) {
           it.approached = false;
         }
+      }
+    },
+    /** 切入第一人称首帧同步（V2-4 修复）：出生点可能恰好落在某地标触发圈内，
+     *  静默标记 approached，不触发 onApproach 弹卡；玩家走出后再走入（或走近
+     *  其他地标）才正常弹卡。 */
+    syncApproach(playerPos) {
+      for (const it of items) {
+        it.approached = isInsideTrigger(it, playerPos);
       }
     },
     getItem(id) {

@@ -71,13 +71,22 @@ const orbitJoystick = await page.evaluate(() => {
 });
 check('轨道模式摇杆隐藏', orbitJoystick.exists && orbitJoystick.display === 'none', JSON.stringify(orbitJoystick));
 
-// 2. 切第一人称：摇杆可见 + 提示文案更新
-await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="walk"]').click());
+// 2. 切第一人称：摇杆可见 + 提示文案更新。
+//    先把轨道注视点设到同心园中心，让 walk 出生点必然落在其 22m 触发圈内（复现出生帧误弹卡 Bug 场景）
+await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const it = g.registry.getItem('tongxin-garden');
+  g.modes.setOrbitView({ targetPosition: [it.position.x, 0, it.position.z], distance: 120, azimuth: 0.7, polar: 0.9 }, true);
+});
 await page.waitForTimeout(300);
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="walk"]').click());
+await page.waitForTimeout(400);
 const walkState = await page.evaluate(() => {
   const g = window.__GZUCM__;
   const el = document.getElementById('touch-joystick');
   const r = el.getBoundingClientRect();
+  const it = g.registry.getItem('tongxin-garden');
+  const pos = g.modes.walk.getPosition();
   return {
     mode: g.modes.mode,
     display: getComputedStyle(el).display,
@@ -88,11 +97,16 @@ const walkState = await page.evaluate(() => {
     hintMode: g.hintbar.root.dataset.mode,
     bodyTouchClass: document.body.classList.contains('walk-touch'),
     lock: !!document.pointerLockElement,
+    cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
+    distToTongxin: +Math.hypot(pos.x - it.position.x, pos.z - it.position.z).toFixed(1),
+    tongxinApproached: it.approached,
   };
 });
 check('第一人称摇杆可见（左下角）', walkState.mode === 'walk' && walkState.display === 'block' && walkState.visible && walkState.inScreen && walkState.rect.left < 100 && walkState.rect.top > 500, JSON.stringify(walkState));
 check('触控提示文案更新', walkState.hintMode === 'walk' && walkState.hintText === '左下摇杆行走 · 右侧拖拽转视角', walkState.hintText);
 check('移动端不请求指针锁定', !walkState.lock);
+// V2-4 修复断言：出生在触发圈内（dist<22）→ 不弹卡，且 approached 已被静默同步为 true
+check('切入第一人称不自动弹卡（出生在触发圈内）', !walkState.cardOpen && walkState.distToTongxin < 22 && walkState.tongxinApproached === true, JSON.stringify({ cardOpen: walkState.cardOpen, dist: walkState.distToTongxin, approached: walkState.tongxinApproached }));
 await page.screenshot({ path: path.join(here, 'debug', 'shot-mobile-walk-joystick.png') });
 
 // 3. 摇杆拖拽前进 → 相机位置变化（按住满推 700ms）
