@@ -31,10 +31,11 @@ const PREFIX_THEME_KEYS = [
   ['TRIM_', 'glassFrame'],
   ['SKIN_', 'library'],
 ];
+const STATIC_MAT_NAMES = new Set(['interiorDark', 'interiorGlow', 'goldAccent']);
 const ENV_INTENSITY = {
-  glass: 1.4,
+  glass: 1.6,
   glassFrame: 1.0,
-  steel: 1.2,
+  steel: 1.25,
   water: 1.1,
 };
 
@@ -42,6 +43,7 @@ const ENV_INTENSITY = {
 function resolveThemeKey(matName) {
   if (!matName || typeof matName !== 'string') return 'default';
   const cleaned = matName.replace(/\.\d+$/, '').trim();
+  if (STATIC_MAT_NAMES.has(cleaned)) return null; // 室内暗腔/暖光/金匾保留原生色，不随三主题覆写
   if (KNOWN_THEME_KEYS.has(cleaned)) return cleaned;
   const upper = cleaned.toUpperCase();
   for (const [prefix, key] of PREFIX_THEME_KEYS) {
@@ -110,14 +112,29 @@ async function loadOne(def, target, onReplaced) {
       let meshKey = o.userData.themeKey || null;
       for (const m of mats) {
         if (!m) continue;
-        const k = m.userData?.themeKey || meshKey || resolveThemeKey(m.name);
-        m.userData = { ...(m.userData || {}), themeKey: k };
-        if (ENV_INTENSITY[k] != null && 'envMapIntensity' in m) {
-          m.envMapIntensity = ENV_INTENSITY[k];
+        const cleaned = (m.name || '').replace(/\.\d+$/, '').trim();
+        if (STATIC_MAT_NAMES.has(cleaned)) {
+          // 静态质感材质（室内暗腔/暖光/金色牌匾）不挂 themeKey，避免被三主题覆写
+          if (cleaned === 'interiorDark') o.castShadow = false;
+          if (cleaned === 'interiorGlow') o.castShadow = false;
+          continue;
         }
-        if (!meshKey) meshKey = k;
+        const k = m.userData?.themeKey || meshKey || resolveThemeKey(m.name);
+        if (k) {
+          m.userData = { ...(m.userData || {}), themeKey: k };
+          if (ENV_INTENSITY[k] != null && 'envMapIntensity' in m) {
+            m.envMapIntensity = ENV_INTENSITY[k];
+          }
+          if (k === 'glass') {
+            m.transparent = true;
+            m.opacity = Math.min(m.opacity ?? 1, 0.74);
+            m.depthWrite = false;
+            o.castShadow = false; // 半透玻璃不投死黑实影，透出室内退进纵深
+          }
+          if (!meshKey) meshKey = k;
+        }
       }
-      o.userData.themeKey = meshKey || 'default';
+      if (meshKey) o.userData.themeKey = meshKey;
     });
 
     // 替换：保留外层 Group 的 position/rotation/userData（位置/旋转/标识不变），只换内容

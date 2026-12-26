@@ -10,9 +10,9 @@ const themeColors = {
   green: 0xaecba8,
 };
 
-/** 把世界 XZ 多边形转成 Shape 点（x, y 平面；rotateX(-90°) 后 (x, y) -> (x, z)） */
+/** 把世界 XZ 多边形转成 Shape 点（x, y 平面；rotateX(-90°) 把 (x,y)→(x,-y)，故传入 (x,-z) 还原世界 +Z） */
 function toShapePoints(points) {
-  return points.map(([x, z]) => new THREE.Vector2(x, z));
+  return points.map(([x, z]) => new THREE.Vector2(x, -z));
 }
 
 /** 水平面多边形（XZ 平面），带 themeKey；map 可选（ShapeGeometry UV=世界米坐标，贴图 repeat 按米换算） */
@@ -90,9 +90,9 @@ export function buildTerrain(layout) {
         { scale: 0.45, y: 3.4, h: 2.8 },
       ];
       for (const t of tiers) {
-        const ring = pts.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * t.scale, cz + (z - cz) * t.scale));
+        const ring = pts.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * t.scale, -(cz + (z - cz) * t.scale)));
         const geo = new THREE.ExtrudeGeometry(new THREE.Shape(ring), { depth: t.h, bevelEnabled: false });
-        geo.rotateX(-Math.PI / 2); // 与 polyGeometry 同约定 (x,y)→(x,z)；挤出方向 → +Y
+        geo.rotateX(-Math.PI / 2); // (x,-z) 经 rotateX(-90°) → (x,+z)，挤出方向 → +Y
         const tm = new THREE.MeshStandardMaterial({ color: themeColors.green, roughness: 0.95 });
         tm.polygonOffset = true;
         tm.polygonOffsetFactor = -1;
@@ -195,7 +195,7 @@ export function buildTerrain(layout) {
           [cxp + dx * halfL - nx * halfW, czp + dz * halfL - nz * halfW],
           [cxp - dx * halfL - nx * halfW, czp - dz * halfL - nz * halfW],
         ];
-        const geo = new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, z]) => new THREE.Vector2(x, z))));
+        const geo = new THREE.ShapeGeometry(new THREE.Shape(corners.map(([x, z]) => new THREE.Vector2(x, -z))));
         geo.rotateX(-Math.PI / 2);
         geo.translate(0, 0.2, 0);
         const dash = new THREE.Mesh(geo, dashMat);

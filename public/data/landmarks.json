@@ -17,13 +17,18 @@
         642,
         308
       ],
-      "height": 46,
+      "height": 25,
       "sizePx": [
-        52,
-        66
+        62,
+        48
       ],
       "rotation": 15,
       "confidence": "ortho-osm",
+      "cameraView": {
+        "azimuth": -0.22,
+        "polar": 1.08,
+        "distance": 92
+      },
       "summary": "校区学习与文献中心，白色楼群横向展开，中部为青绿色玻璃幕墙大厅，前有开阔广场与台阶。位于博物馆东侧，东临秀坎涌。",
       "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",
       "tags": [

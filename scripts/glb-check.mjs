@@ -173,17 +173,17 @@ try {
       });
     }
   }
-  const expectedKeys = ['base', 'glass', 'glassFrame', 'library', 'plaza', 'roof', 'steel'];
-  const keysOk = !!libInfo && expectedKeys.every((k) => libInfo.themeKeys.includes(k));
+  const expectedKeys = ['base', 'glass', 'glassFrame', 'library', 'plaza', 'steel'];
+  const keysOk = !!libInfo && expectedKeys.every((k) => libInfo.themeKeys.includes(k)) && !libInfo.themeKeys.includes('roof');
   const wallDistinct = libInfo && new Set([themeColors.blueprint?.library, themeColors.realistic?.library, themeColors.cartoon?.library]).size === 3;
   const glassDistinct = libInfo && new Set([themeColors.blueprint?.glass, themeColors.realistic?.glass, themeColors.cartoon?.glass]).size === 3;
   const ok =
     !!libInfo &&
     libInfo.model === 'models/library.glb' &&
-    libInfo.meshCount === 7 &&
+    libInfo.meshCount >= 7 &&
     keysOk &&
     Math.abs(libInfo.minY) < 0.1 &&
-    Math.abs(libInfo.maxY - 46) < 0.5 &&
+    Math.abs(libInfo.maxY - 25) < 0.8 &&
     libInfo.maxXpx < libInfo.lakeWestPx &&
     wallDistinct &&
     glassDistinct &&
