@@ -17,6 +17,39 @@ function getLoader() {
   return loaderPromise;
 }
 
+const KNOWN_THEME_KEYS = new Set([
+  'library', 'glass', 'glassFrame', 'steel', 'roof', 'base', 'plaza',
+  'museum', 'teaching', 'stadium', 'band', 'wood', 'railing', 'rock',
+  'green', 'path', 'water', 'flowerRed', 'track', 'stripe', 'default',
+]);
+const PREFIX_THEME_KEYS = [
+  ['GLASS_', 'glass'],
+  ['METAL_', 'steel'],
+  ['STEEL_', 'steel'],
+  ['FINS_', 'steel'],
+  ['STONE_', 'base'],
+  ['TRIM_', 'glassFrame'],
+  ['SKIN_', 'library'],
+];
+const ENV_INTENSITY = {
+  glass: 1.4,
+  glassFrame: 1.0,
+  steel: 1.2,
+  water: 1.1,
+};
+
+/** 材质名 → themeKey（去除 Blender .001 后缀，兼容已知 key、规范前缀与纯字母名） */
+function resolveThemeKey(matName) {
+  if (!matName || typeof matName !== 'string') return 'default';
+  const cleaned = matName.replace(/\.\d+$/, '').trim();
+  if (KNOWN_THEME_KEYS.has(cleaned)) return cleaned;
+  const upper = cleaned.toUpperCase();
+  for (const [prefix, key] of PREFIX_THEME_KEYS) {
+    if (upper.startsWith(prefix)) return key;
+  }
+  return /^[a-zA-Z]+$/.test(cleaned) ? cleaned : 'default';
+}
+
 /**
  * @param {THREE.Group} group 建筑组或地标造型组（children 为各对象 Group，name/userData.id 为 id）
  * @param {Array<{id:string, model?:string|null, sizePx:number[], height?:number, rotation?:number}>} defs
@@ -28,11 +61,13 @@ export function upgradeModelsWithGLB(group, defs, { onReplaced } = {}) {
     const id = child.name || child.userData?.id;
     if (id) byId.set(id, child);
   }
+  const seenTargets = new Set();
   const jobs = [];
   for (const def of defs) {
     if (!def.model || typeof def.model !== 'string') continue;
-    const target = byId.get(def.id);
-    if (!target) continue;
+    const target = byId.get(def.id) || byId.get(`b-${def.id}`);
+    if (!target || seenTargets.has(target)) continue;
+    seenTargets.add(target);
     jobs.push(loadOne(def, target, onReplaced));
   }
   return Promise.allSettled(jobs);
@@ -61,15 +96,23 @@ async function loadOne(def, target, onReplaced) {
     model.position.z -= center.z;
     model.position.y -= box2.min.y;
 
-    // 主题兼容：无 themeKey 的网格按材质名/兜底挂 'default'，保证三主题可换色
+    // 主题兼容：按材质名映射 themeKey（兼容多材质数组、去除 .001 后缀），保留 GLB 的 roughness/metalness 反差
     model.traverse((o) => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || !o.material) return;
       o.castShadow = true;
       o.receiveShadow = true;
-      if (!o.userData.themeKey) {
-        const key = o.material?.name && /^[a-zA-Z]+$/.test(o.material.name) ? o.material.name : 'default';
-        o.userData.themeKey = key;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      let meshKey = o.userData.themeKey || null;
+      for (const m of mats) {
+        if (!m) continue;
+        const k = m.userData?.themeKey || meshKey || resolveThemeKey(m.name);
+        m.userData = { ...(m.userData || {}), themeKey: k };
+        if (ENV_INTENSITY[k] != null && 'envMapIntensity' in m) {
+          m.envMapIntensity = ENV_INTENSITY[k];
+        }
+        if (!meshKey) meshKey = k;
       }
+      o.userData.themeKey = meshKey || 'default';
     });
 
     // 替换：保留外层 Group 的 position/rotation/userData（位置/旋转/标识不变），只换内容
@@ -78,7 +121,8 @@ async function loadOne(def, target, onReplaced) {
     while (target.children.length) target.remove(target.children[0]);
     target.add(wrap);
     target.userData.model = def.model;
-    onReplaced?.(def.id);
+    const targetId = target.name || target.userData?.id || def.id;
+    onReplaced?.(targetId);
   } catch (err) {
     // 静默回退：保留程序化造型；仅记录一条 warn 便于排查（不抛错、不阻塞其他地标）
     console.warn(`[GLB] ${def.id} 加载失败，保留概览造型：${url}`, err?.message || err);

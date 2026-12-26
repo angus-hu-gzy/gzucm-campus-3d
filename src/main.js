@@ -254,10 +254,11 @@ async function main() {
     obj.updateMatrixWorld(true);
     const bd = computeBounds(obj);
     if (bd) bounds[id] = bd;
+    modes.refreshColliders?.(bounds);
     themes.apply(themes.current);
   };
   upgradeModelsWithGLB(landmarkModels, landmarks.landmarks || [], { onReplaced: refreshBounds });
-  upgradeModelsWithGLB(buildings, layout.buildings || [], { onReplaced: refreshBounds });
+  upgradeModelsWithGLB(buildings, [...(layout.buildings || []), ...(landmarks.landmarks || [])], { onReplaced: refreshBounds });
 
   let last = performance.now();
   let frame = 0;

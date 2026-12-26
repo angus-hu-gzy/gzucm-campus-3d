@@ -117,6 +117,82 @@ try {
     if (!ok) fail++;
     await p.close();
   }
+// 场景 3：library.glb 实装校验（替换 b-library / 对齐尺寸 / 贴地 / 7 个 themeKey 材质槽 / 三主题换色 / 东侧不压河道）
+{
+  const p = await b.newPage({ viewport: { width: 1200, height: 800 } });
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
+  let libInfo = null;
+  for (let i = 0; i < 20; i++) {
+    await p.waitForTimeout(300);
+    libInfo = await p.evaluate(() => {
+      const g = window.__GZUCM__;
+      const grp = g?.scene?.getObjectByName('buildings');
+      const lib = grp?.children?.find((c) => c.name === 'b-library');
+      if (!lib || lib.userData?.model !== 'models/library.glb') return null;
+      const bd = g.bounds['b-library'];
+      const keys = new Set();
+      let meshCount = 0;
+      lib.traverse((o) => {
+        if (!o.isMesh) return;
+        meshCount++;
+        if (o.userData?.themeKey) keys.add(o.userData.themeKey);
+      });
+      // 检查东侧边界与秀坎涌湖面（lake-main，y=238..378 -> 中心 x≈700, 宽20 -> 西岸 x≈690px）距离
+      const SCALE = 1.099, OX = 512;
+      const maxXpx = bd.max[0] / SCALE + OX;
+      return {
+        model: lib.userData.model,
+        meshCount,
+        themeKeys: [...keys].sort(),
+        minY: +bd.min[1].toFixed(2),
+        maxY: +bd.max[1].toFixed(2),
+        sizeX: +(bd.max[0] - bd.min[0]).toFixed(1),
+        sizeZ: +(bd.max[2] - bd.min[2]).toFixed(1),
+        maxXpx: +maxXpx.toFixed(1),
+        lakeWestPx: 690,
+      };
+    });
+    if (libInfo) break;
+  }
+  const themeColors = {};
+  if (libInfo) {
+    for (const t of ['blueprint', 'realistic', 'cartoon']) {
+      await p.evaluate((name) => window.__GZUCM__.themes.apply(name), t);
+      await p.waitForTimeout(80);
+      themeColors[t] = await p.evaluate(() => {
+        const lib = window.__GZUCM__.scene.getObjectByName('buildings').children.find((c) => c.name === 'b-library');
+        const out = {};
+        lib.traverse((o) => {
+          if (o.isMesh && (o.userData.themeKey === 'library' || o.userData.themeKey === 'glass')) {
+            out[o.userData.themeKey] = o.material.color.getHexString();
+          }
+        });
+        return out;
+      });
+    }
+  }
+  const expectedKeys = ['base', 'glass', 'glassFrame', 'library', 'plaza', 'roof', 'steel'];
+  const keysOk = !!libInfo && expectedKeys.every((k) => libInfo.themeKeys.includes(k));
+  const wallDistinct = libInfo && new Set([themeColors.blueprint?.library, themeColors.realistic?.library, themeColors.cartoon?.library]).size === 3;
+  const glassDistinct = libInfo && new Set([themeColors.blueprint?.glass, themeColors.realistic?.glass, themeColors.cartoon?.glass]).size === 3;
+  const ok =
+    !!libInfo &&
+    libInfo.model === 'models/library.glb' &&
+    libInfo.meshCount === 7 &&
+    keysOk &&
+    Math.abs(libInfo.minY) < 0.1 &&
+    Math.abs(libInfo.maxY - 46) < 0.5 &&
+    libInfo.maxXpx < libInfo.lakeWestPx &&
+    wallDistinct &&
+    glassDistinct &&
+    errors.length === 0;
+  console.log('library-glb', JSON.stringify({ ...libInfo, themeColors, errors }), ok ? 'PASS' : 'FAIL');
+  if (!ok) fail++;
+  await p.close();
+}
+
 } finally {
   fs.writeFileSync(LM_PATH, original);
   if (originalDist != null) fs.writeFileSync(LM_DIST, originalDist);

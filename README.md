@@ -131,6 +131,7 @@ debug/                    调试产物（gitignore）
 - [x] V2-3 移动端第一人称触控虚拟摇杆与手势优化（mobile-walk-check 19 项）
 - [x] V2-4 直达分享链接 + 外围方位路牌 + 触控细节打磨（verify 38 项 / mobile-walk 23 项，含出生帧误弹卡修复）
 - [x] V2-5 去毛胚软装精修（天空穹顶/程序化贴图/水波/路灯/校门，零外部资源，验收基线全保持）
+- [x] V2-2 图书馆 Blender 精模接入（`public/models/library.glb`，脚本 `scripts/blender/build_library.py`，7 槽 PBR 材质全兼容三主题）
 
 ## 已知事项
 

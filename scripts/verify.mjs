@@ -30,7 +30,9 @@ page.on('console', (m) => {
   if (m.type() === 'error') errors.push('console: ' + m.text());
 });
 page.on('requestfailed', (r) => {
-  if (!r.url().includes('favicon')) errors.push('requestfailed: ' + r.url());
+  const errText = r.failure()?.errorText || '';
+  if (r.url().includes('favicon') || errText === 'net::ERR_ABORTED') return; // 忽略跳转卸载时取消的在途请求
+  errors.push('requestfailed: ' + r.url() + (errText ? ` (${errText})` : ''));
 });
 
 await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
