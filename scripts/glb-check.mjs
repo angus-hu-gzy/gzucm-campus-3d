@@ -193,6 +193,77 @@ try {
   await p.close();
 }
 
+// 场景 4：museum.glb 实装校验（替换 b-museum / 贴地 / 合理扁宽高度 / themeKey 材质槽不含 roof / 三主题换色）
+{
+  const p = await b.newPage({ viewport: { width: 1200, height: 800 } });
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
+  let musInfo = null;
+  for (let i = 0; i < 20; i++) {
+    await p.waitForTimeout(300);
+    musInfo = await p.evaluate(() => {
+      const g = window.__GZUCM__;
+      const grp = g?.scene?.getObjectByName('buildings');
+      const mus = grp?.children?.find((c) => c.name === 'b-museum');
+      if (!mus || mus.userData?.model !== 'models/museum.glb') return null;
+      const bd = g.bounds['b-museum'];
+      const keys = new Set();
+      let meshCount = 0;
+      mus.traverse((o) => {
+        if (!o.isMesh) return;
+        meshCount++;
+        if (o.userData?.themeKey) keys.add(o.userData.themeKey);
+      });
+      return {
+        model: mus.userData.model,
+        meshCount,
+        themeKeys: [...keys].sort(),
+        minY: +bd.min[1].toFixed(2),
+        maxY: +bd.max[1].toFixed(2),
+        sizeX: +(bd.max[0] - bd.min[0]).toFixed(1),
+        sizeZ: +(bd.max[2] - bd.min[2]).toFixed(1),
+      };
+    });
+    if (musInfo) break;
+  }
+  const themeColors = {};
+  if (musInfo) {
+    for (const t of ['blueprint', 'realistic', 'cartoon']) {
+      await p.evaluate((name) => window.__GZUCM__.themes.apply(name), t);
+      await p.waitForTimeout(80);
+      themeColors[t] = await p.evaluate(() => {
+        const mus = window.__GZUCM__.scene.getObjectByName('buildings').children.find((c) => c.name === 'b-museum');
+        const out = {};
+        mus.traverse((o) => {
+          if (o.isMesh && (o.userData.themeKey === 'museum' || o.userData.themeKey === 'glass')) {
+            out[o.userData.themeKey] = o.material.color.getHexString();
+          }
+        });
+        return out;
+      });
+    }
+  }
+  const expectedKeys = ['base', 'glass', 'glassFrame', 'museum', 'plaza', 'steel'];
+  const keysOk = !!musInfo && expectedKeys.every((k) => musInfo.themeKeys.includes(k)) && !musInfo.themeKeys.includes('roof');
+  const wallDistinct = musInfo && new Set([themeColors.blueprint?.museum, themeColors.realistic?.museum, themeColors.cartoon?.museum]).size === 3;
+  const glassDistinct = musInfo && new Set([themeColors.blueprint?.glass, themeColors.realistic?.glass, themeColors.cartoon?.glass]).size === 3;
+  const ok =
+    !!musInfo &&
+    musInfo.model === 'models/museum.glb' &&
+    musInfo.meshCount >= 8 &&
+    keysOk &&
+    Math.abs(musInfo.minY) < 0.1 &&
+    musInfo.maxY >= 22 &&
+    musInfo.maxY <= 26 &&
+    wallDistinct &&
+    glassDistinct &&
+    errors.length === 0;
+  console.log('museum-glb', JSON.stringify({ ...musInfo, themeColors, errors }), ok ? 'PASS' : 'FAIL');
+  if (!ok) fail++;
+  await p.close();
+}
+
 } finally {
   fs.writeFileSync(LM_PATH, original);
   if (originalDist != null) fs.writeFileSync(LM_DIST, originalDist);
