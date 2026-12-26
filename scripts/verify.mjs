@@ -672,6 +672,111 @@ await page.evaluate(() => document.exitPointerLock?.());
 await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="orbit"]').click());
 await page.waitForTimeout(200);
 
+// 13f. 教学楼A栋（南段）切第一人称避开药王山抬升台地 + 不可走入山体内部
+await page.locator('#search-box .sb-input').fill('教学楼A栋（南段）');
+await page.waitForTimeout(200);
+await page.keyboard.press('Enter');
+for (let i = 0; i < 20; i++) {
+  await page.waitForTimeout(300);
+  const arrived = await page.evaluate(() => {
+    const g = window.__GZUCM__;
+    const bd = g.bounds['b-weiming1'];
+    if (!bd) return false;
+    const cx = (bd.min[0] + bd.max[0]) / 2;
+    const cz = (bd.min[2] + bd.max[2]) / 2;
+    const t = g.modes.orbit.getState().target;
+    return Math.hypot(t[0] - cx, t[2] - cz) < 10;
+  });
+  if (arrived) break;
+}
+await page.evaluate(() => document.querySelector('#landmark-card .card-close')?.click());
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="walk"]').click());
+await page.waitForTimeout(250);
+const ywSpawn = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const SCALE = 1.099, OX = 512, OY = 360;
+  const yw = g.layout.greenZones.find((z) => z.id === 'green-yaowang');
+  const pts = yw.pointsPx.map(([px, py]) => [(px - OX) * SCALE, (py - OY) * SCALE]);
+  const hcx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+  const hcz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const tier1 = pts.map(([x, z]) => [hcx + (x - hcx) * 0.72, hcz + (z - hcz) * 0.72]);
+  const pointInPoly = (x, z, poly) => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, zi] = poly[i], [xj, zj] = poly[j];
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const nearPoly = (x, z, poly, pad) => {
+    if (pointInPoly(x, z, poly)) return true;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [ax, az] = poly[j], [bx, bz] = poly[i];
+      const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz;
+      let t = l2 > 0 ? ((x - ax) * vx + (z - az) * vz) / l2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      if (Math.hypot(x - (ax + t * vx), z - (az + t * vz)) < pad) return true;
+    }
+    return false;
+  };
+  const pos = g.modes.walk.getPosition();
+  const bd = g.bounds['b-weiming1'];
+  const tx = (bd.min[0] + bd.max[0]) / 2;
+  const tz = (bd.min[2] + bd.max[2]) / 2;
+  const sightBlocked = [0.25, 0.5, 0.75].some((t) => pointInPoly(pos.x + (tx - pos.x) * t, pos.z + (tz - pos.z) * t, tier1));
+  const maxZ = Math.max(...tier1.map((p) => p[1]));
+  return {
+    spawn: [+pos.x.toFixed(1), +pos.z.toFixed(1)],
+    inOrNearHill: nearPoly(pos.x, pos.z, tier1, 1.2),
+    spawnValid: g.modes.walk.isValid(pos.x, pos.z),
+    sightBlocked,
+    centroidValid: g.modes.walk.isValid(hcx, hcz),
+    hcx,
+    hcz,
+    maxZ,
+    tier1,
+  };
+});
+check(
+  '教学楼A栋南段第一人称出生避开药王山',
+  !ywSpawn.inOrNearHill && ywSpawn.spawnValid && !ywSpawn.sightBlocked,
+  JSON.stringify({ spawn: ywSpawn.spawn, inOrNearHill: ywSpawn.inOrNearHill, spawnValid: ywSpawn.spawnValid, sightBlocked: ywSpawn.sightBlocked })
+);
+
+// 站在药王山南侧外 4m 朝北冲刺，验证被山体台地挡住不进入
+const walkStart = await page.evaluate(({ hcx, maxZ }) => {
+  const g = window.__GZUCM__;
+  const sz = maxZ + 4;
+  g.modes.walk.setPosition(hcx, sz);
+  g.modes.walk.setOrientation(0, 0);
+  return { x: +hcx.toFixed(1), z: +sz.toFixed(1), startValid: g.modes.walk.isValid(hcx, sz) };
+}, ywSpawn);
+await page.keyboard.down('ShiftLeft');
+await page.keyboard.down('KeyW');
+for (let i = 0; i < 6; i++) {
+  await page.waitForTimeout(250);
+}
+await page.keyboard.up('KeyW');
+await page.keyboard.up('ShiftLeft');
+const ywWalkAfter = await page.evaluate((tier1) => {
+  const g = window.__GZUCM__;
+  const pos = g.modes.walk.getPosition();
+  let inside = false;
+  for (let i = 0, j = tier1.length - 1; i < tier1.length; j = i++) {
+    const [xi, zi] = tier1[i], [xj, zj] = tier1[j];
+    if ((zi > pos.z) !== (zj > pos.z) && pos.x < ((xj - xi) * (pos.z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return { pos: [+pos.x.toFixed(1), +pos.z.toFixed(1)], inside, valid: g.modes.walk.isValid(pos.x, pos.z) };
+}, ywSpawn.tier1);
+check(
+  '第一人称不可走入药王山台地',
+  !ywSpawn.centroidValid && walkStart.startValid && !ywWalkAfter.inside && ywWalkAfter.valid,
+  JSON.stringify({ centroidValid: ywSpawn.centroidValid, start: walkStart, after: ywWalkAfter })
+);
+await page.evaluate(() => document.exitPointerLock?.());
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="orbit"]').click());
+await page.waitForTimeout(200);
+
 check('V2-4 全程控制台零报错', errors.length === 0, errors.join(' | '));
 
 await page.screenshot({ path: path.join(here, 'shot-verify.png') });

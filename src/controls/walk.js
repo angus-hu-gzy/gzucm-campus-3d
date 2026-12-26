@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pxToWorld, pointInPolygon } from '../utils/coord.js';
+import { pxToWorld, pointInPolygon, pointInOrNearPolygon } from '../utils/coord.js';
 
 /**
  * 第一人称行走：WASD / 方向键 + 鼠标视角（指针锁定）+ 碰撞 + 校园边界。
@@ -19,6 +19,7 @@ const MAX_PITCH = 1.35;
 export function createWalkControls(camera, domElement, options = {}) {
   const colliders = options.colliders || []; // [{minX,maxX,minZ,maxZ}]
   const boundary = options.boundary || null; // [[x,z],...] 校园轮廓
+  const obstaclePolys = options.obstaclePolys || []; // [[[x,z],...],...] 抬升山体等不可通行多边形
   const startPos = options.startPosition || [0, EYE_HEIGHT, 0];
 
   let enabled = false;
@@ -139,7 +140,7 @@ export function createWalkControls(camera, domElement, options = {}) {
   window.addEventListener('pointercancel', onPointerUp);
   domElement.addEventListener('click', requestLock);
 
-  /** 判断位置是否合法：在边界内 && 不撞建筑 */
+  /** 判断位置是否合法：在边界内 && 不撞建筑 && 不入抬升山体 */
   function isValid(x, z) {
     if (boundary && boundary.length >= 3) {
       if (!pointInPolygon(x, z, boundary)) return false;
@@ -147,6 +148,11 @@ export function createWalkControls(camera, domElement, options = {}) {
     for (const c of colliders) {
       if (c.minY != null && c.minY >= 4.5) continue; // 架空结构（如二层以上连廊）不挡地面穿行
       if (x > c.minX - PLAYER_RADIUS && x < c.maxX + PLAYER_RADIUS && z > c.minZ - PLAYER_RADIUS && z < c.maxZ + PLAYER_RADIUS) {
+        return false;
+      }
+    }
+    for (const poly of obstaclePolys) {
+      if (poly.length >= 3 && pointInOrNearPolygon(x, z, poly, PLAYER_RADIUS)) {
         return false;
       }
     }

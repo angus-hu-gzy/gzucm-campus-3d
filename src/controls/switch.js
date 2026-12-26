@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createOrbitControls } from './orbit.js';
 import { createWalkControls } from './walk.js';
-import { pxToWorld, pxToUnits } from '../utils/coord.js';
+import { pxToWorld, pxToUnits, pointInPolygon, pointInOrNearPolygon } from '../utils/coord.js';
 
 /**
  * 视角模式切换：轨道相机 <-> 第一人称行走。
@@ -45,19 +45,24 @@ export function createModeController({ camera, domElement, layout, landmarks, bo
 
   const boundary = (layout.campus?.outlinePx || []).map(([px, py]) => pxToWorld(px, py));
 
-  // 出生点：在校园轮廓内找一个不在建筑里的空地（扫描线找内部格点）
+  // 药王山抬升台地（与 terrain.js 第 1 层一致：scale=0.72，顶高 3.2m > 人眼高 1.8m；第 2 层完全在其内部）
+  const YAOWANG_TERRACE_SCALE = 0.72;
+  const obstaclePolys = (layout.greenZones || [])
+    .filter((g) => g.id === 'green-yaowang' && g.pointsPx?.length >= 3)
+    .map((g) => {
+      const pts = g.pointsPx.map(([px, py]) => pxToWorld(px, py));
+      const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+      const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+      return pts.map(([x, z]) => [cx + (x - cx) * YAOWANG_TERRACE_SCALE, cz + (z - cz) * YAOWANG_TERRACE_SCALE]);
+    });
+  const hitsObstacle = (x, z, pad = 0) => obstaclePolys.some((poly) => pointInOrNearPolygon(x, z, poly, pad));
+
+  // 出生点：在校园轮廓内找一个不在建筑与抬升山体里的空地（扫描线找内部格点）
   let start = [0, 1.8, 0];
   if (boundary.length >= 3) {
-    const inBoundary = (x, z) => {
-      let inside = false;
-      for (let i = 0, j = boundary.length - 1; i < boundary.length; j = i++) {
-        const [xi, zi] = boundary[i];
-        const [xj, zj] = boundary[j];
-        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
-      }
-      return inside;
-    };
-    const blocked = (x, z) => colliders.some((c) => x > c.minX - 4 && x < c.maxX + 4 && z > c.minZ - 4 && z < c.maxZ + 4);
+    const blocked = (x, z) =>
+      colliders.some((c) => x > c.minX - 4 && x < c.maxX + 4 && z > c.minZ - 4 && z < c.maxZ + 4) ||
+      hitsObstacle(x, z, 4);
     const xs = boundary.map((p) => p[0]);
     const zs = boundary.map((p) => p[1]);
     const minX = Math.min(...xs);
@@ -67,7 +72,7 @@ export function createModeController({ camera, domElement, layout, landmarks, bo
     let found = false;
     for (let z = minZ + 10; z <= maxZ - 10 && !found; z += 12) {
       for (let x = minX + 10; x <= maxX - 10; x += 12) {
-        if (inBoundary(x, z) && !blocked(x, z)) {
+        if (pointInPolygon(x, z, boundary) && !blocked(x, z)) {
           start = [x, 1.8, z];
           found = true;
           break;
@@ -79,39 +84,40 @@ export function createModeController({ camera, domElement, layout, landmarks, bo
   const walk = createWalkControls(camera, domElement, {
     colliders,
     boundary,
+    obstaclePolys,
     startPosition: start,
   });
 
   let mode = 'orbit'; // 'orbit' | 'walk'
 
   /** 找一个开阔站立点：优先候选点附近合法位置，否则退回出生点 */
-  const inBoundary = (x, z) => {
-    let inside = false;
-    for (let i = 0, j = boundary.length - 1; i < boundary.length; j = i++) {
-      const [xi, zi] = boundary[i];
-      const [xj, zj] = boundary[j];
-      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
-    }
-    return inside;
-  };
-  const isBlocked = (x, z) => colliders.some((c) => x > c.minX - 3 && x < c.maxX + 3 && z > c.minZ - 3 && z < c.maxZ + 3);
-  const canStand = (x, z) => boundary.length >= 3 ? inBoundary(x, z) && !isBlocked(x, z) : !isBlocked(x, z);
-  /** 开阔：距任何建筑包围盒 ≥ margin（出生视野不被墙面占满） */
+  const inBoundary = (x, z) => pointInPolygon(x, z, boundary);
+  const isBlocked = (x, z) =>
+    colliders.some((c) => x > c.minX - 3 && x < c.maxX + 3 && z > c.minZ - 3 && z < c.maxZ + 3) ||
+    hitsObstacle(x, z, 3);
+  const canStand = (x, z) => (boundary.length >= 3 ? inBoundary(x, z) && !isBlocked(x, z) : !isBlocked(x, z));
+  /** 开阔：距任何建筑包围盒 ≥ margin，且距抬升山体 ≥ min(margin, 8) */
   const isOpen = (x, z, margin) =>
     (boundary.length < 3 || inBoundary(x, z)) &&
-    !colliders.some((c) => x > c.minX - margin && x < c.maxX + margin && z > c.minZ - margin && z < c.maxZ + margin);
+    !colliders.some((c) => x > c.minX - margin && x < c.maxX + margin && z > c.minZ - margin && z < c.maxZ + margin) &&
+    !hitsObstacle(x, z, Math.min(margin, 8));
   function findOpenSpotNear(px, pz, lookTx, lookTz) {
-    // 视野开阔度：朝注视方向 20/40/60m 采样都不在建筑盒内（避免出生即面壁）
+    // 视野开阔度：朝注视方向采样都不在建筑盒或抬升山体内（避免出生即面壁/面山）
     const viewClear = (x, z) => {
       const dx = lookTx - x;
       const dz = lookTz - z;
       const len = Math.hypot(dx, dz);
       if (len < 2) return true;
-      for (const d of [20, 40, 60]) {
+      for (const d of [12, 24, 40, 60]) {
         if (d >= len - 6) break; // 已接近目标建筑，前方即目标本身，允许
         const fx = x + (dx / len) * d;
         const fz = z + (dz / len) * d;
-        if (colliders.some((c) => fx > c.minX - 2 && fx < c.maxX + 2 && fz > c.minZ - 2 && fz < c.maxZ + 2)) return false;
+        if (
+          colliders.some((c) => fx > c.minX - 2 && fx < c.maxX + 2 && fz > c.minZ - 2 && fz < c.maxZ + 2) ||
+          hitsObstacle(fx, fz, 2)
+        ) {
+          return false;
+        }
       }
       return true;
     };
@@ -188,6 +194,7 @@ export function createModeController({ camera, domElement, layout, landmarks, bo
     setOrbitView(view, immediate = false) {
       orbit.setView(view, immediate);
     },
+    obstaclePolys,
     refreshColliders,
   };
 }

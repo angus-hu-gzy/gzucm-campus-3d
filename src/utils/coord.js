@@ -69,6 +69,28 @@ export function pointInPolygon(x, z, poly) {
   return inside;
 }
 
+/** 点是否在多边形内，或距任一边小于 pad（XZ 平面） */
+export function pointInOrNearPolygon(x, z, poly, pad = 0) {
+  if (!poly || poly.length < 3) return false;
+  if (pointInPolygon(x, z, poly)) return true;
+  if (pad <= 0) return false;
+  const padSq = pad * pad;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[j];
+    const [bx, bz] = poly[i];
+    const vx = bx - ax;
+    const vz = bz - az;
+    const lenSq = vx * vx + vz * vz;
+    let t = lenSq > 0 ? ((x - ax) * vx + (z - az) * vz) / lenSq : 0;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    const dx = x - (ax + t * vx);
+    const dz = z - (az + t * vz);
+    if (dx * dx + dz * dz < padSq) return true;
+  }
+  return false;
+}
+
 /** 像素长度 → 场景长度（米） */
 export function pxToUnits(len) {
   return len * MAP.scale;
