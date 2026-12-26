@@ -174,59 +174,52 @@ class GeometryBuckets:
 
 
 def build_podium_and_plaza(g: GeometryBuckets):
-    # 1. Wide front plaza slab (y = 0..0.35), reaching exact +HALF_D and ±HALF_W
-    g.box("plaza", -HALF_W, HALF_W, 0.0, 0.35, 25.0, HALF_D)
-    # Subtle curb border along outer plaza flanks (inset/raised slightly to prevent Z-fighting)
-    g.box("base", -HALF_W, -HALF_W + 0.65, 0.36, 0.72, 25.2, HALF_D - 0.2)
-    g.box("base", HALF_W - 0.65, HALF_W, 0.36, 0.72, 25.2, HALF_D - 0.2)
+    # 1. Compact front plaza apron flush with the 3-bay staircase width (x in [-24.5, +24.5], z in [17.2, 18.5]),
+    #    keeping all front corners clear of the Xiukanyong river bank in front of the library.
+    g.box("plaza", -24.5, 24.5, 0.0, 0.30, 17.2, 18.5)
+    # Low curb borders at outer plaza flanks (0.35m wide, no outward flare)
+    g.box("base", -24.5, -24.15, 0.31, 0.56, 17.25, 18.45)
+    g.box("base", 24.15, 24.5, 0.31, 0.56, 17.25, 18.45)
 
-    # Low axial planter/sculpture plinth in front plaza (echoes library.jpg courtyard focal point)
-    g.box("base", -4.2, 4.2, 0.36, 0.92, 29.8, 33.4)
-    g.box("plaza", -3.9, 3.9, 0.94, 1.08, 30.1, 33.1)
-    # Flanking low courtyard bench planters near wing steps
-    for sx in (-1, 1):
-        g.box("base", sx * 12.2, sx * 21.0, 0.36, 0.88, 28.4, 30.2)
-        g.box("plaza", sx * 12.4, sx * 20.8, 0.90, 1.04, 28.6, 30.0)
-
-    # 2. Grand central entrance staircase (6 wide risers climbing y=0.35 -> 2.40)
+    # 2. Grand central entrance staircase (6 wide risers climbing y=0.30 -> 2.40, z=17.4 -> 14.4)
     steps = 6
-    z_start = 24.8
-    z_end = 18.8
+    z_start = 17.4
+    z_end = 14.4
     step_d = (z_start - z_end) / steps
-    y_base = 0.35
+    y_base = 0.30
     y_top = 2.40
     step_h = (y_top - y_base) / steps
     for i in range(steps):
         y0 = y_base + i * step_h
         y1 = y0 + step_h - 0.06  # 6cm reserved for protruding tread
         z_front = z_start - i * step_d
-        g.box("base", -9.6, 9.6, y0, y1, z_end - 0.2, z_front)
-        g.box("plaza", -9.75, 9.75, y1 + 0.01, y0 + step_h, z_end - 0.2, z_front + 0.12)
+        g.box("base", -9.6, 9.6, y0, y1, z_end - 0.15, z_front)
+        g.box("plaza", -9.75, 9.75, y1 + 0.01, y0 + step_h, z_end - 0.15, z_front + 0.10)
 
     # Flanking step cheeks / ramp curbs
     for sx in (-1, 1):
-        g.box("base", sx * 9.85, sx * 11.4, 0.36, 1.55, 18.8, 25.0)
-        g.box("plaza", sx * 9.75, sx * 11.5, 1.57, 1.72, 18.7, 25.1)
+        g.box("base", sx * 9.85, sx * 11.4, 0.31, 1.55, 14.4, 17.5)
+        g.box("plaza", sx * 9.75, sx * 11.5, 1.57, 1.72, 14.3, 17.6)
 
-    # Flanking secondary stepped terraces under wings
+    # Flanking secondary stepped terraces under wings (x in [±13.0, ±24.2], z in [14.3, 17.2])
     for sx in (-1, 1):
         for i in range(5):
             y0 = y_base + i * (y_top - y_base) / 5.0
             y1 = y0 + (y_top - y_base) / 5.0 - 0.06
-            zf = 24.2 - i * 1.08
-            g.box("base", sx * 13.0, sx * 25.0, y0, y1, 18.5, zf)
-            g.box("plaza", sx * 13.0, sx * 25.0, y1 + 0.01, y0 + (y_top - y_base) / 5.0, 18.5, zf + 0.10)
+            zf = 17.2 - i * 0.58
+            g.box("base", sx * 13.0, sx * 24.2, y0, y1, 14.3, zf)
+            g.box("plaza", sx * 13.0, sx * 24.2, y1 + 0.01, y0 + (y_top - y_base) / 5.0, 14.3, zf + 0.08)
 
     # 3. Main raised podium base under entire building footprint
-    g.box("base", -27.9, 27.9, 0.0, 2.40, -35.8, 18.6)
+    g.box("base", -27.8, 27.8, 0.0, 2.40, -35.6, 14.4)
     # Recessed top terrace paving slab (0.14m thick, 0.02m gap above base)
-    g.box("plaza", -27.5, 27.5, 2.42, 2.56, -35.4, 18.45)
+    g.box("plaza", -27.4, 27.4, 2.42, 2.56, -35.2, 14.25)
 
     # Subtle rear entrance step apron (north side)
     for i in range(4):
         y0 = 0.0 + i * 0.60
-        g.box("base", -6.5, 6.5, y0, y0 + 0.54, -36.267, -35.8 + (3 - i) * 0.02)
-        g.box("plaza", -6.6, 6.6, y0 + 0.55, y0 + 0.60, -36.267 - 0.00, -35.75)
+        g.box("base", -6.5, 6.5, y0, y0 + 0.54, -36.0, -35.5 + (3 - i) * 0.02)
+        g.box("plaza", -6.6, 6.6, y0 + 0.55, y0 + 0.60, -36.0, -35.48)
 
 
 def build_wing(g: GeometryBuckets, side: int):
@@ -236,7 +229,7 @@ def build_wing(g: GeometryBuckets, side: int):
     x_in = 11.55 * side
     x_out = 27.60 * side
     x0, x1 = min(x_in, x_out), max(x_in, x_out)
-    z0, z1 = -35.2, 17.4
+    z0, z1 = -35.2, 14.0
     y0, y1 = 2.60, 32.0
 
     # Inner solid core recessed behind outer facade walls (0.95m recess -> genuine deep window bays!)
@@ -360,14 +353,14 @@ def build_wing(g: GeometryBuckets, side: int):
     px_in = 10.6 * side
     px_out = 26.8 * side
     px0, px1 = min(px_in, px_out), max(px_in, px_out)
-    pz0, pz1 = -10.5, 16.5
+    pz0, pz1 = -11.5, 13.2
     post_y0 = y1 + 0.72
     beam_y0 = 38.0
     beam_y1 = 38.75
 
     # Vertical steel support posts (two rows in X, 4 in Z)
     for px in (x0 + 1.8, x1 - 1.8):
-        for pz in (-9.0, -0.5, 8.0, 15.6):
+        for pz in (-10.0, -2.0, 6.0, 12.2):
             g.box("steel", px - 0.28, px + 0.28, post_y0, beam_y0 - 0.06, pz - 0.28, pz + 0.28)
     # Double longitudinal main edge beams (along Z)
     for bx in (px0 + 0.4, px1 - 0.4):
@@ -392,7 +385,7 @@ def build_glass_louver_towers(g: GeometryBuckets):
         xa = 8.35 * side
         xb = 11.35 * side
         x0, x1 = min(xa, xb), max(xa, xb)
-        z0, z1 = 12.6, 18.05
+        z0, z1 = 9.6, 14.7
         y0, y1 = 2.60, 38.0
 
         # Inner teal glass core
@@ -426,8 +419,8 @@ def build_central_atrium(g: GeometryBuckets):
     and crowning rooftop steel pergola reaching exactly MAX_H = 46.0 m."""
     x0, x1 = -8.15, 8.15
     z_back = -31.8
-    z_glass_front = 12.2
-    z_portico_front = 17.6
+    z_glass_front = 9.4
+    z_portico_front = 14.2
     y_base = 2.60
     y_entab_bot = 21.0
     y_entab_top = 27.6
@@ -457,9 +450,9 @@ def build_central_atrium(g: GeometryBuckets):
         # Steel neck collar
         g.box("steel", cx - 0.64, cx + 0.64, y_entab_bot - 0.48, y_entab_bot - 0.08, z_portico_front - 1.52, z_portico_front + 0.02)
 
-    # 4. Sleek cantilevered steel-and-glass entrance canopy (stays behind steps, z <= 20.6)
+    # 4. Sleek cantilevered steel-and-glass entrance canopy (covers stair landing, stops before plaza edge)
     can_y0, can_y1 = 9.0, 9.42
-    can_z0, can_z1 = 17.68, 20.85
+    can_z0, can_z1 = 14.3, 17.1
     g.box("steel", -6.2, 6.2, can_y0, can_y1, can_z1 - 0.35, can_z1)
     g.box("steel", -6.2, -5.82, can_y0, can_y1, can_z0, can_z1 - 0.42)
     g.box("steel", 5.82, 6.2, can_y0, can_y1, can_z0, can_z1 - 0.42)
@@ -468,7 +461,7 @@ def build_central_atrium(g: GeometryBuckets):
     g.box("glass", -5.75, 5.75, can_y0 + 0.10, can_y0 + 0.24, can_z0 + 0.08, can_z1 - 0.46)
     # Tension tie-rods from canopy front back up to entablature face
     for tx in (-5.6, -2.25, 2.25, 5.6):
-        g.tilted_strut("steel", (tx, can_y1 + 0.04, can_z1 - 0.25), (tx, 15.2, 17.65), radius=0.075, sides=6)
+        g.tilted_strut("steel", (tx, can_y1 + 0.04, can_z1 - 0.25), (tx, 15.2, 14.25), radius=0.075, sides=6)
 
     # 5. Bold horizontal entablature / fascia header beam (echoing "图书馆" band in library.jpg)
     g.box("library", x0 - 0.10, x1 + 0.10, y_entab_bot, y_entab_top, z_glass_front - 0.18, z_portico_front + 0.25)
@@ -483,13 +476,13 @@ def build_central_atrium(g: GeometryBuckets):
     g.box("steel", -2.4, 2.4, 23.6, 24.9, z_portico_front + 0.52, z_portico_front + 0.60)
 
     # 6. Upper clerestory teal glass curtain wall band (y = 27.6 -> 33.4)
-    g.box("glass", x0 + 0.12, x1 - 0.12, y_entab_top + 0.12, y_clere_top - 0.10, 14.6, 15.2)
+    g.box("glass", x0 + 0.12, x1 - 0.12, y_entab_top + 0.12, y_clere_top - 0.10, 11.6, 12.2)
     for mx in (-6.4, -4.0, -1.6, 0.0, 1.6, 4.0, 6.4):
-        g.box("glassFrame", mx - 0.10, mx + 0.10, y_entab_top + 0.14, y_clere_top - 0.12, 15.26, 15.48)
-    g.box("glassFrame", x0 + 0.15, x1 - 0.15, 30.35, 30.58, 15.26, 15.48)
+        g.box("glassFrame", mx - 0.10, mx + 0.10, y_entab_top + 0.14, y_clere_top - 0.12, 12.26, 12.48)
+    g.box("glassFrame", x0 + 0.15, x1 - 0.15, 30.35, 30.58, 12.26, 12.48)
     # Top cornice band
-    g.box("library", x0 - 0.10, x1 + 0.10, y_clere_top, y_roof, 14.2, z_portico_front + 0.18)
-    g.box("steel", x0 - 0.16, x1 + 0.16, y_roof + 0.08, y_roof + 0.46, 14.1, z_portico_front + 0.36)
+    g.box("library", x0 - 0.10, x1 + 0.10, y_clere_top, y_roof, 11.2, z_portico_front + 0.18)
+    g.box("steel", x0 - 0.16, x1 + 0.16, y_roof + 0.08, y_roof + 0.46, 11.1, z_portico_front + 0.36)
 
     # 7. North/rear atrium glass curtain wall (for 360-degree viewing)
     g.box("glass", x0 + 0.8, x1 - 0.8, y_base + 1.0, y_clere_top - 0.2, z_back + 0.12, z_back + 0.42)
@@ -500,11 +493,11 @@ def build_central_atrium(g: GeometryBuckets):
     g.box("library", x0, x1, y_clere_top, y_roof, z_back, z_back + 0.72)
 
     # 8. Roof slab, parapet, and mechanical penthouse
-    g.box("roof", x0 + 0.15, x1 - 0.15, y_roof + 0.04, y_roof + 0.55, z_back + 0.2, 14.0)
+    g.box("roof", x0 + 0.15, x1 - 0.15, y_roof + 0.04, y_roof + 0.55, z_back + 0.2, 11.0)
     par_y0, par_y1 = y_roof + 0.62, y_roof + 2.05
     g.box("roof", x0 + 0.15, x1 - 0.15, par_y0, par_y1, z_back + 0.2, z_back + 0.85)
-    g.box("roof", x0 + 0.15, x0 + 0.78, par_y0, par_y1, z_back + 0.92, 13.95)
-    g.box("roof", x1 - 0.78, x1 - 0.15, par_y0, par_y1, z_back + 0.92, 13.95)
+    g.box("roof", x0 + 0.15, x0 + 0.78, par_y0, par_y1, z_back + 0.92, 10.95)
+    g.box("roof", x1 - 0.78, x1 - 0.15, par_y0, par_y1, z_back + 0.92, 10.95)
     g.box("base", -5.2, 5.2, y_roof + 0.62, y_roof + 4.2, -21.0, -9.5)
     g.box("steel", -5.36, 5.36, y_roof + 4.28, y_roof + 4.62, -21.16, -9.34)
 
@@ -514,13 +507,13 @@ def build_central_atrium(g: GeometryBuckets):
     crown_beam_y1 = 45.15
     crown_top_y0 = 45.22
     crown_top_y1 = MAX_H  # 46.00 m exact!
-    cz0, cz1 = -6.0, 17.2
+    cz0, cz1 = -7.0, 13.8
     cx0, cx1 = -8.4, 8.4
 
     # Vertical steel posts supporting crown pergola
     for px in (-7.2, -2.4, 2.4, 7.2):
-        for pz in (-4.8, 3.0, 10.6, 16.4):
-            g.box("steel", px - 0.30, px + 0.30, crown_base if pz < 14.0 else y_roof + 0.52, crown_beam_y0 - 0.06, pz - 0.30, pz + 0.30)
+        for pz in (-5.6, 1.0, 7.6, 13.0):
+            g.box("steel", px - 0.30, px + 0.30, crown_base if pz < 11.0 else y_roof + 0.52, crown_beam_y0 - 0.06, pz - 0.30, pz + 0.30)
 
     # Longitudinal steel trusses
     for bx in (-7.4, -2.4, 2.4, 7.4):

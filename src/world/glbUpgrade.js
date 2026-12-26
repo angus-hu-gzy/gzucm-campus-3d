@@ -80,21 +80,26 @@ async function loadOne(def, target, onReplaced) {
     const gltf = await loader.loadAsync(url);
     const model = gltf.scene;
 
-    // 尺寸对齐：把 GLB 原始包围盒缩放到数据名义尺寸（sizePx → 米；height 优先，缺省按 XZ 比例推）
+    // 尺寸对齐：modelFit==='native' 时保留模型真实米制尺寸与局部 XZ 偏移（仅贴地），避免被 sizePx 拉伸压河；
+    // 否则按数据名义尺寸缩放并 XZ 居中（通用 GLB 兜底）。
     const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
-    const wantW = pxToUnits(def.sizePx?.[0] ?? 30);
-    const wantD = pxToUnits(def.sizePx?.[1] ?? 30);
-    const sx = size.x > 1e-6 ? wantW / size.x : 1;
-    const sz = size.z > 1e-6 ? wantD / size.z : 1;
-    const sy = def.height != null && size.y > 1e-6 ? def.height / size.y : Math.min(sx, sz);
-    model.scale.set(sx, sy, sz);
-    // 底面贴地、XZ 居中（GLB 原点不可控，用包围盒校正）
-    const box2 = new THREE.Box3().setFromObject(model);
-    const center = box2.getCenter(new THREE.Vector3());
-    model.position.x -= center.x;
-    model.position.z -= center.z;
-    model.position.y -= box2.min.y;
+    if (def.modelFit === 'native') {
+      model.position.y -= box.min.y;
+    } else {
+      const size = box.getSize(new THREE.Vector3());
+      const wantW = pxToUnits(def.sizePx?.[0] ?? 30);
+      const wantD = pxToUnits(def.sizePx?.[1] ?? 30);
+      const sx = size.x > 1e-6 ? wantW / size.x : 1;
+      const sz = size.z > 1e-6 ? wantD / size.z : 1;
+      const sy = def.height != null && size.y > 1e-6 ? def.height / size.y : Math.min(sx, sz);
+      model.scale.set(sx, sy, sz);
+      // 底面贴地、XZ 居中（GLB 原点不可控，用包围盒校正）
+      const box2 = new THREE.Box3().setFromObject(model);
+      const center = box2.getCenter(new THREE.Vector3());
+      model.position.x -= center.x;
+      model.position.z -= center.z;
+      model.position.y -= box2.min.y;
+    }
 
     // 主题兼容：按材质名映射 themeKey（兼容多材质数组、去除 .001 后缀），保留 GLB 的 roughness/metalness 反差
     model.traverse((o) => {

@@ -30,7 +30,8 @@
         "核心地标",
         "学习"
       ],
-      "model": "models/library.glb"
+      "model": "models/library.glb",
+      "modelFit": "native"
     },
     {
       "id": "museum",
