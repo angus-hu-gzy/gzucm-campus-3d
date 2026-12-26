@@ -14,6 +14,7 @@
 - 22 栋建筑逐点读图对齐（网格放大工具 `scripts/_gridcrop.mjs`），叠图验证 `ortho-verify.png`；其中 **18 栋已挂 OSM 真实轮廓 `footprintPx`**（Overpass way polygon，`scripts/osm-footprints.mjs` 拉取转换，ExtrudeGeometry 挤出 U/L/折线/圆角真实楼体）。
 - 地形：药王山双层台地绿坡、秀坎涌两座人行小桥；PCFSoft 阴影 + normalBias 根除地面摩尔纹。
 - **软装精修（零外部资源）**：渐变天空穹顶（ShaderMaterial 天顶→地平线，随三主题换色并与 fog 融合）；全部程序化 Canvas 灰度贴图 × themeKey 着色——教学楼真窗户阵列（窗框/玻璃反光/分缝，UV 按米缩放不拉伸）、图书馆/博物馆幕墙竖梃网格、沥青微颗粒、广场/桥面地砖、草地微纹理、外围地面淡网格；秀坎涌水波 UV 缓慢滚动；40 盏 InstancedMesh 路灯沿红棉路/香樟路等成排（避让路面/水体/树木/建筑）+ 西北广中医路/东南广药路两座校门门楼（横梁净空 ≥6m 不堵第一人称，均不进碰撞体）。
+- **教学楼 A/B 栋连体群与架空连廊**：西侧 `b-weiming3` / `b-weiming1` 为教学楼A栋（北/南段），东侧 `b-weiming2` / `b-jiaoxue` 为教学楼B栋（北/南段），已核实（`confidence: "verified"`）；4 处二层以上架空连廊（`layout.skybridges`）底层悬空 ≥4.5m（不进第一人称碰撞体），可自由穿行，挂 `userData.themeKey` 兼容三主题换色。
 - **5 个核心地标**：图书馆 (642,308)、广东中医药博物馆 (568,330)——方位以正射图为准（博物馆在西/左，图书馆在东/右）；一河两岸 (606,396) 贴合秀坎涌主道；校训石 (625,360)、同心园 (492,352) 图上无标注，`confidence: estimated`，卡片显示"位置为估算，待核对"。
 - 详细校准记录见仓库外的 `spec.md` §12/15/17/19/20/21。
 

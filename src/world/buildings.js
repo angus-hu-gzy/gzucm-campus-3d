@@ -389,6 +389,90 @@ export function buildBuildings(layout) {
   return group;
 }
 
+/** 二层以上架空连廊：底层（y=0 ~ bottomY-0.25）完全悬空可穿行，可选两端细柱，二层至顶层挂窗户贴图与压条 */
+function makeSkybridge(sb) {
+  const g = new THREE.Group();
+  const [x1, z1] = pxToWorld(sb.fromPx[0], sb.fromPx[1]);
+  const [x2, z2] = pxToWorld(sb.toPx[0], sb.toPx[1]);
+  const mx = (x1 + x2) / 2;
+  const mz = (z1 + z2) / 2;
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const length = Math.hypot(dx, dz);
+  const width = pxToUnits(sb.widthPx ?? 7);
+  const bottomY = Math.max(4.5, sb.bottomY ?? 4.8);
+  const topY = sb.topY ?? 30;
+  const kindKey = KIND_KEYS[sb.kind] || 'teaching';
+
+  // Three.js rotation.y=θ 把局部 +X 转到 (cosθ, 0, -sinθ)，对齐 (dx, dz) 需 θ = atan2(-dz, dx)
+  g.rotation.y = Math.atan2(-dz, dx);
+  g.position.set(mx, 0, mz);
+
+  // 底部结构托板（底面 y = bottomY - 0.25 >= 4.5m）
+  const deckH = 0.30;
+  const deckY = bottomY - 0.10;
+  const deckBottom = deckY - deckH / 2;
+  g.add(mesh(new THREE.BoxGeometry(length * 0.996, deckH, width * 1.02), mat('base', 0xc9c3b6, { roughness: 0.92 }), { y: deckY, themeKey: 'base', receive: true, cast: true }));
+
+  // 可选两端外缘细支撑柱（不占中央通行通道、不进碰撞体）
+  if (sb.pillars !== false && deckBottom > 0.2) {
+    const pxOff = Math.max(0, length / 2 - Math.min(3.2, length * 0.14));
+    const pzOff = Math.max(0, width / 2 - 0.5);
+    const pillarMat = mat('base', 0xc9c3b6, { roughness: 0.92 });
+    const pillarGeo = new THREE.CylinderGeometry(0.30, 0.34, deckBottom, 8);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        g.add(mesh(pillarGeo, pillarMat, { x: sx * pxOff, y: deckBottom / 2, z: sz * pzOff, themeKey: 'base', cast: true, receive: true }));
+      }
+    }
+  }
+
+  // 二层至顶层主体（四面真窗户贴图，UV 按米缩放，与托板留 0.06m 离缝防 Z-fighting）
+  const bodyBottom = bottomY + 0.06;
+  const bodyH = Math.max(2, topY - bodyBottom);
+  const body = windowedBox(length, bodyH, width, kindKey, 0xffffff, { roughness: 0.82 });
+  body.position.y = bodyBottom + bodyH / 2;
+  body.receiveShadow = true;
+  body.userData.isSkybridgeBody = true;
+  g.add(body);
+
+  // 楼层窗带 + 窗台细线（长度略短于主体防端头共面）
+  for (const bandY of [12.5, 21.5]) {
+    if (bandY >= bodyBottom + 2 && bandY <= topY - 2) {
+      g.add(mesh(new THREE.BoxGeometry(length * 0.992, 1.1, width * 1.014), mat('band', 0x9aa7ae, { roughness: 0.6, metalness: 0.1 }), { y: bandY, themeKey: 'band', cast: false }));
+      g.add(mesh(new THREE.BoxGeometry(length * 0.992, 0.32, width * 1.018), mat('steel', 0xdde5e2), { y: bandY - 0.82, themeKey: 'steel', cast: false }));
+    }
+  }
+
+  // 屋顶压条 + 两侧女儿墙（离缝防 Z-fighting）
+  const capH = 1.2;
+  const roofMat = mat('roof', 0xb9b2a4, { roughness: 0.9 });
+  const capY = topY + capH / 2 + 0.12;
+  g.add(mesh(new THREE.BoxGeometry(length * 0.992, capH, width * 0.97), roofMat, { y: capY, themeKey: 'roof' }));
+  const parapetH = 0.8;
+  const parapetT = 0.55;
+  const parapetZ = (width * 0.97) / 2 - parapetT / 2;
+  const parapetY = topY + capH + 0.12 + parapetH / 2 + 0.1;
+  for (const sz of [-1, 1]) {
+    g.add(mesh(new THREE.BoxGeometry(length * 0.992, parapetH, parapetT), roofMat, { y: parapetY, z: sz * parapetZ, themeKey: 'roof' }));
+  }
+
+  g.name = sb.id;
+  g.userData = { kind: 'skybridge', id: sb.id, label: sb.label, elevated: true, clearanceY: deckBottom };
+  return g;
+}
+
+/** 生成所有二层以上架空连廊（单独成组，不进建筑 2D 碰撞体） */
+export function buildSkybridges(layout) {
+  const group = new THREE.Group();
+  group.name = 'skybridges';
+  for (const sb of layout.skybridges || []) {
+    if (!sb.fromPx || !sb.toPx) continue;
+    group.add(makeSkybridge(sb));
+  }
+  return group;
+}
+
 /** 核心地标的景点造型（在建筑群之外的地标标识处使用；当前只做图书馆/博物馆，其余造型保留备用） */
 export function buildLandmarkModels(landmarks) {
   const group = new THREE.Group();

@@ -2,7 +2,7 @@ import { createScene } from './core/scene.js';
 import { loadCampusData } from './core/loader.js';
 import { createLoading } from './ui/loading.js';
 import { buildTerrain } from './world/terrain.js';
-import { buildBuildings, buildTracks, buildLandmarkModels, computeBounds } from './world/buildings.js';
+import { buildBuildings, buildSkybridges, buildTracks, buildLandmarkModels, computeBounds } from './world/buildings.js';
 import { upgradeModelsWithGLB } from './world/glbUpgrade.js';
 import { buildTrees } from './world/trees.js';
 import { buildSignposts } from './world/signposts.js';
@@ -35,12 +35,13 @@ async function main() {
   loading.setProgress(0.9, '生成校园场地…');
   const terrain = buildTerrain(layout);
   const buildings = buildBuildings(layout);
+  const skybridges = buildSkybridges(layout);
   const tracks = buildTracks(layout);
   const trees = buildTrees(layout);
   const landmarkModels = buildLandmarkModels(landmarks);
   const signposts = buildSignposts(layout);
   const props = buildProps(layout);
-  scene.add(terrain, buildings, tracks, trees, landmarkModels, signposts.group, props);
+  scene.add(terrain, buildings, skybridges, tracks, trees, landmarkModels, signposts.group, props);
 
   // 采集建筑/地标造型的包围盒，修正碰撞体与飞行落点
   const bounds = {};
@@ -277,7 +278,7 @@ async function main() {
   }
   requestAnimationFrame(animate);
 
-  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, buildingHover, hintbar, search, goOverview, touchControls, signposts, props };
+  window.__GZUCM__ = { scene, camera, renderer, layout, landmarks, modes, registry, themes, cards: card, bounds, skybridges, buildingHover, hintbar, search, goOverview, touchControls, signposts, props };
 }
 
 main().catch((err) => {

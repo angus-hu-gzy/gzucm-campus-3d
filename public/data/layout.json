@@ -655,7 +655,7 @@
     },
     {
       "id": "green-teaching-east",
-      "label": "教学楼A栋东侧绿地",
+      "label": "教学楼B栋东侧绿地",
       "pointsPx": [
         [
           590,
@@ -1055,7 +1055,7 @@
     },
     {
       "id": "b-jiaoxue",
-      "label": "教学楼A栋",
+      "label": "教学楼B栋（南段）",
       "centerPx": [
         546,
         236
@@ -1209,9 +1209,9 @@
       "departments": [
         "公共教学"
       ],
-      "summary": "大学城校区主要公共教学楼之一，承担各学院日常本科与研究生课堂教学。",
+      "summary": "教学楼B栋南段，位于教学楼群东侧。教学楼A、B两栋为连体建筑群，承担全校主要公共课堂教学，各楼栋间通过二层以上空中连廊互通，底层架空可供行人穿行。",
       "source": "https://www.gzucm.edu.cn/",
-      "confidence": "estimated"
+      "confidence": "verified"
     },
     {
       "id": "b-jiepo",
@@ -1987,7 +1987,7 @@
     },
     {
       "id": "b-weiming1",
-      "label": "教学楼（图上未标注）",
+      "label": "教学楼A栋（南段）",
       "centerPx": [
         493,
         245
@@ -1999,16 +1999,16 @@
       "height": 34,
       "rotation": 0,
       "kind": "teaching",
-      "confidence": "estimated",
+      "confidence": "verified",
       "departments": [
         "公共教学"
       ],
-      "summary": "教学楼群配套教学用房（具体楼栋名称待实地核对）。",
+      "summary": "教学楼A栋南段，位于教学楼群西侧、药王山北麓。教学楼A、B两栋为连体建筑群，承担全校主要公共课堂教学，各楼栋间通过二层以上空中连廊互通，底层架空可供行人穿行。",
       "source": "https://www.gzucm.edu.cn/"
     },
     {
       "id": "b-weiming2",
-      "label": "教学楼（图上未标注）",
+      "label": "教学楼B栋（北段）",
       "centerPx": [
         556,
         180
@@ -2020,7 +2020,7 @@
       "height": 34,
       "rotation": 0,
       "kind": "teaching",
-      "confidence": "estimated",
+      "confidence": "verified",
       "footprintPx": [
         [
           545.3,
@@ -2067,12 +2067,12 @@
       "departments": [
         "公共教学"
       ],
-      "summary": "教学楼群配套教学用房（具体楼栋名称待实地核对）。",
+      "summary": "教学楼B栋北段，位于教学楼群东侧。教学楼A、B两栋为连体建筑群，承担全校主要公共课堂教学，各楼栋间通过二层以上空中连廊互通，底层架空可供行人穿行。",
       "source": "https://www.gzucm.edu.cn/"
     },
     {
       "id": "b-weiming3",
-      "label": "教学楼（图上未标注）",
+      "label": "教学楼A栋（北段）",
       "centerPx": [
         497,
         169
@@ -2084,7 +2084,7 @@
       "height": 34,
       "rotation": 0,
       "kind": "teaching",
-      "confidence": "estimated",
+      "confidence": "verified",
       "footprintPx": [
         [
           480.7,
@@ -2131,8 +2131,78 @@
       "departments": [
         "公共教学"
       ],
-      "summary": "教学楼群配套教学用房（具体楼栋名称待实地核对）。",
+      "summary": "教学楼A栋北段，位于教学楼群西侧。教学楼A、B两栋为连体建筑群，承担全校主要公共课堂教学，各楼栋间通过二层以上空中连廊互通，底层架空可供行人穿行。",
       "source": "https://www.gzucm.edu.cn/"
+    }
+  ],
+  "skybridges": [
+    {
+      "id": "sb-a-ns",
+      "label": "教学楼A栋南北段空中连廊",
+      "fromPx": [
+        493,
+        185.05
+      ],
+      "toPx": [
+        493,
+        229.75
+      ],
+      "widthPx": 8.0,
+      "bottomY": 4.8,
+      "topY": 30,
+      "kind": "teaching",
+      "pillars": true
+    },
+    {
+      "id": "sb-b-ns",
+      "label": "教学楼B栋南北段空中连廊",
+      "fromPx": [
+        550.0,
+        188.5
+      ],
+      "toPx": [
+        538.0,
+        215.5
+      ],
+      "widthPx": 5.5,
+      "bottomY": 4.8,
+      "topY": 30,
+      "kind": "teaching",
+      "pillars": true
+    },
+    {
+      "id": "sb-ab-mid",
+      "label": "教学楼A/B栋中部空中连廊",
+      "fromPx": [
+        518.45,
+        180.7
+      ],
+      "toPx": [
+        544.95,
+        180.7
+      ],
+      "widthPx": 7.2,
+      "bottomY": 4.8,
+      "topY": 30,
+      "kind": "teaching",
+      "pillars": true
+    },
+    {
+      "id": "sb-ab-south",
+      "label": "教学楼A/B栋南侧空中连廊",
+      "fromPx": [
+        518.25,
+        245.0
+      ],
+      "toPx": [
+        547.0,
+        245.0
+      ],
+      "widthPx": 5.0,
+      "bottomY": 4.8,
+      "topY": 30,
+      "kind": "teaching",
+      "pillars": true
     }
   ],
   "bridges": [

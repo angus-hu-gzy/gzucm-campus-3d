@@ -105,8 +105,23 @@ export function buildProps(layout) {
     }
   }
 
+  const skybridgePolys = (layout.skybridges || []).map((sb) => {
+    const [x1, y1] = sb.fromPx;
+    const [x2, y2] = sb.toPx;
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const nx = -(y2 - y1) / len;
+    const ny = (x2 - x1) / len;
+    const hw = (sb.widthPx ?? 7) / 2 + 2;
+    return [
+      [x1 + nx * hw, y1 + ny * hw],
+      [x2 + nx * hw, y2 + ny * hw],
+      [x2 - nx * hw, y2 - ny * hw],
+      [x1 - nx * hw, y1 - ny * hw],
+    ];
+  });
   const lampClear = (x, y) => {
     if (outline.length >= 3 && !inPoly(x, y, outline)) return false;
+    for (const poly of skybridgePolys) if (inPoly(x, y, poly)) return false;
     for (const poly of buildingPolys) {
       const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
       const cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;

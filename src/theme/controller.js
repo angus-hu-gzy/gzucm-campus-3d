@@ -37,12 +37,16 @@ export function createThemeController({ scene, renderer, sun, hemi, landmarkRegi
       scene.environmentIntensity = name === 'blueprint' ? 0.28 : name === 'realistic' ? 0.45 : 0.38;
     }
 
-    // 遍历场景内所有网格，按 userData.themeKey 改色
+    // 遍历场景内所有网格，按 userData.themeKey 改色（兼容 windowedBox 的多面材质数组）
     scene.traverse((obj) => {
-      if (!obj.isMesh) return;
+      if (!obj.isMesh || !obj.material) return;
       const key = obj.userData?.themeKey;
-      if (key && theme.colors[key] != null) {
-        obj.material.color = new THREE.Color(theme.colors[key]);
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        const k = m?.userData?.themeKey || key;
+        if (m && k && theme.colors[k] != null) {
+          m.color = new THREE.Color(theme.colors[k]);
+        }
       }
     });
 

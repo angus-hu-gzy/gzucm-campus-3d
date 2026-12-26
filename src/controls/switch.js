@@ -13,20 +13,29 @@ export function createModeController({ camera, domElement, layout, landmarks, bo
     maxDistance: 900,
   });
 
-  // 碰撞体：优先用造型的真实包围盒（已含旋转后的世界 AABB），否则退回 layout 尺寸
-  const colliders = (layout.buildings || []).map((b) => {
-    const bd = bounds[b.id];
-    if (bd) {
-      return { minX: bd.min[0], maxX: bd.max[0], minZ: bd.min[2], maxZ: bd.max[2] };
-    }
-    const [cx, cz] = pxToWorld(b.centerPx[0], b.centerPx[1]);
-    const halfW = pxToUnits(b.sizePx[0]) * 0.5;
-    const halfD = pxToUnits(b.sizePx[1]) * 0.5;
-    // 旋转 0~45° 时保守放大，避免对角穿模
-    const rot = ((b.rotation ?? 0) * Math.PI) / 180;
-    const k = Math.abs(Math.cos(rot)) + Math.abs(Math.sin(rot)) * (halfD / halfW);
-    return { minX: cx - halfW * k, maxX: cx + halfW * k, minZ: cz - halfD * k, maxZ: cz + halfD * k };
-  });
+  // 碰撞体：优先用造型的真实包围盒（已含旋转后的世界 AABB），否则退回 layout 尺寸。
+  // 架空连廊（layout.skybridges 或底部离地 ≥4.5m 的悬空体块）不进入地面 2D AABB 碰撞阻挡，确保第一人称可自由穿行。
+  const ELEVATED_CLEARANCE = 4.5;
+  const colliders = (layout.buildings || [])
+    .filter((b) => {
+      if (b.elevated === true) return false;
+      if ((b.bottomY ?? 0) >= ELEVATED_CLEARANCE) return false;
+      if ((bounds[b.id]?.min?.[1] ?? 0) >= ELEVATED_CLEARANCE) return false;
+      return true;
+    })
+    .map((b) => {
+      const bd = bounds[b.id];
+      if (bd) {
+        return { minX: bd.min[0], maxX: bd.max[0], minZ: bd.min[2], maxZ: bd.max[2] };
+      }
+      const [cx, cz] = pxToWorld(b.centerPx[0], b.centerPx[1]);
+      const halfW = pxToUnits(b.sizePx[0]) * 0.5;
+      const halfD = pxToUnits(b.sizePx[1]) * 0.5;
+      // 旋转 0~45° 时保守放大，避免对角穿模
+      const rot = ((b.rotation ?? 0) * Math.PI) / 180;
+      const k = Math.abs(Math.cos(rot)) + Math.abs(Math.sin(rot)) * (halfD / halfW);
+      return { minX: cx - halfW * k, maxX: cx + halfW * k, minZ: cz - halfD * k, maxZ: cz + halfD * k };
+    });
 
   const boundary = (layout.campus?.outlinePx || []).map(([px, py]) => pxToWorld(px, py));
 
@@ -170,8 +179,8 @@ export function createModeController({ camera, domElement, layout, landmarks, bo
       if (mode === 'orbit') orbit.update(dt);
       else walk.update(dt);
     },
-    setOrbitView(view) {
-      orbit.setView(view);
+    setOrbitView(view, immediate = false) {
+      orbit.setView(view, immediate);
     },
   };
 }

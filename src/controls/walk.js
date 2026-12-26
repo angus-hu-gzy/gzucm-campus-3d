@@ -145,6 +145,7 @@ export function createWalkControls(camera, domElement, options = {}) {
       if (!pointInPolygon(x, z, boundary)) return false;
     }
     for (const c of colliders) {
+      if (c.minY != null && c.minY >= 4.5) continue; // 架空结构（如二层以上连廊）不挡地面穿行
       if (x > c.minX - PLAYER_RADIUS && x < c.maxX + PLAYER_RADIUS && z > c.minZ - PLAYER_RADIUS && z < c.maxZ + PLAYER_RADIUS) {
         return false;
       }

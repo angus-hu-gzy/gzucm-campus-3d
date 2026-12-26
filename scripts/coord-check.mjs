@@ -64,7 +64,7 @@ const allIn = inCampus.every(([px, py]) => { const [x, z] = pxToWorld(px, py); r
 expect(allIn, '博物馆/图书馆/药王山/国际学院均在校园轮廓内');
 expect((layout.tracks || []).length === 0, 'layout.tracks 为空（运动场不在校园内）');
 
-// 6d. 建筑包围盒两两不相交（刻意连体的教学楼A栋组豁免）——旋转矩形 SAT
+// 6d. 建筑包围盒两两不相交（刻意连体的教学楼A/B栋连体组豁免）——旋转矩形 SAT
 import { checkNoOverlap, checkCornersInside } from './layout-check.mjs';
 const overlaps = checkNoOverlap();
 expect(overlaps.length === 0, `建筑包围盒两两不相交${overlaps.length ? '：' + overlaps.join('；') : ''}`);

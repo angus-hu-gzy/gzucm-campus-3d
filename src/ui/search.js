@@ -13,7 +13,7 @@ export function createSearch({ landmarks, layout, onPickLandmark, onPickBuilding
       .filter((b) => !lmNames.has(b.label) && !['b-library', 'b-museum'].includes(b.id))
       .map((b) => ({ kind: 'building', id: b.id, name: b.label, data: b })),
   ];
-  // 同名建筑（如两栋"教学楼（图上未标注）"）追加序号区分
+  // 同名建筑（若有）追加序号区分
   const nameCount = new Map();
   for (const it of items) nameCount.set(it.name, (nameCount.get(it.name) || 0) + 1);
   const nameSeen = new Map();

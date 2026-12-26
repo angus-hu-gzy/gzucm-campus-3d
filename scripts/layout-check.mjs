@@ -5,7 +5,7 @@ import { pointInPolygon } from '../src/utils/coord.js';
 
 const layout = JSON.parse(fs.readFileSync(new URL('../public/data/layout.json', import.meta.url), 'utf8'));
 
-// 刻意连体/相邻成组的教学楼A栋组（组内允许相交；含西侧两栋 C 形未名楼与东北翼楼）
+// 刻意连体/相邻成组的教学楼A/B栋连体组（组内允许相交；西侧为教学楼A栋南北段，东侧为教学楼B栋南北段）
 const CONNECTED_GROUPS = [['b-jiaoxue', 'b-weiming1', 'b-weiming2', 'b-weiming3']];
 const groupOf = (id) => CONNECTED_GROUPS.findIndex((g) => g.includes(id));
 
@@ -128,7 +128,7 @@ const isMain = (process.argv[1] || '').replace(/\\/g, '/').endsWith('layout-chec
 if (isMain) {
   // 1. 两两不相交（同组豁免）
   const overlaps = checkNoOverlap();
-  expect(overlaps.length === 0, `建筑包围盒两两不相交（教学楼A栋组豁免）${overlaps.length ? '：' + overlaps.join('；') : ''}`);
+  expect(overlaps.length === 0, `建筑包围盒两两不相交（教学楼A/B栋连体组豁免）${overlaps.length ? '：' + overlaps.join('；') : ''}`);
 
   // 2. 四角均在校园轮廓内
   const outside = checkCornersInside();

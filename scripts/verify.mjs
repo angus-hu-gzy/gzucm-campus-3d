@@ -298,20 +298,24 @@ await page.waitForTimeout(200);
 const searchState = await page.evaluate(() => window.__GZUCM__.search.getState());
 check('搜索医工楼有匹配', searchState.open && searchState.count >= 1 && searchState.names[0] === '医工楼', JSON.stringify(searchState));
 await page.keyboard.press('Enter');
-await page.waitForTimeout(1400); // 飞行 700ms + 高亮挂载 750ms
-const focusState = await page.evaluate(() => {
-  const g = window.__GZUCM__;
-  const bd = g.bounds['b-gongke'];
-  const cx = (bd.min[0] + bd.max[0]) / 2;
-  const cz = (bd.min[2] + bd.max[2]) / 2;
-  const camDist = Math.hypot(g.camera.position.x - cx, g.camera.position.z - cz);
-  return {
-    camDist,
-    tip: document.getElementById('building-tip').textContent,
-    tipShown: document.getElementById('building-tip').style.display !== 'none',
-    mode: g.modes.mode,
-  };
-});
+let focusState = {};
+for (let i = 0; i < 10; i++) {
+  await page.waitForTimeout(400);
+  focusState = await page.evaluate(() => {
+    const g = window.__GZUCM__;
+    const bd = g.bounds['b-gongke'];
+    const cx = (bd.min[0] + bd.max[0]) / 2;
+    const cz = (bd.min[2] + bd.max[2]) / 2;
+    const camDist = Math.hypot(g.camera.position.x - cx, g.camera.position.z - cz);
+    return {
+      camDist,
+      tip: document.getElementById('building-tip').textContent,
+      tipShown: document.getElementById('building-tip').style.display !== 'none',
+      mode: g.modes.mode,
+    };
+  });
+  if (focusState.tipShown && focusState.tip === '医工楼') break;
+}
 check('搜索飞行聚焦医工楼+高亮', focusState.camDist < 260 && focusState.tip === '医工楼' && focusState.tipShown && focusState.mode === 'orbit', JSON.stringify(focusState));
 
 // 9b-2. V2-1：搜索选中建筑后弹出信息卡片（含院系标签与核实状态）
@@ -367,21 +371,25 @@ check('V2-1 点击大会堂弹建筑卡片', hallCard.open && hallCard.title ===
 
 // 9c. 回到全景：复位到初始鸟瞰机位并清除高亮/卡片
 await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-action="overview"]').click());
-await page.waitForTimeout(2000); // 平滑飞行阻尼到位
-const overviewState = await page.evaluate(() => {
-  const g = window.__GZUCM__;
-  const p = g.camera.position;
-  const initDist = Math.hypot(120, 300, 280);
-  return {
-    dist: +Math.hypot(p.x, p.y, p.z).toFixed(1),
-    initDist: +initDist.toFixed(1),
-    y: +p.y.toFixed(1),
-    tipHidden: document.getElementById('building-tip').style.display === 'none',
-    cardClosed: !document.getElementById('landmark-card').classList.contains('is-open'),
-    hoverCleared: g.buildingHover.hoveredId === null,
-    mode: g.modes.mode,
-  };
-});
+let overviewState = {};
+for (let i = 0; i < 15; i++) {
+  await page.waitForTimeout(400); // 平滑飞行阻尼到位（兼容 SwiftShader 低帧率）
+  overviewState = await page.evaluate(() => {
+    const g = window.__GZUCM__;
+    const p = g.camera.position;
+    const initDist = Math.hypot(120, 300, 280);
+    return {
+      dist: +Math.hypot(p.x, p.y, p.z).toFixed(1),
+      initDist: +initDist.toFixed(1),
+      y: +p.y.toFixed(1),
+      tipHidden: document.getElementById('building-tip').style.display === 'none',
+      cardClosed: !document.getElementById('landmark-card').classList.contains('is-open'),
+      hoverCleared: g.buildingHover.hoveredId === null,
+      mode: g.modes.mode,
+    };
+  });
+  if (Math.abs(overviewState.dist - overviewState.initDist) < 40 && overviewState.y > 250) break;
+}
 check('回到全景复位+清高亮', Math.abs(overviewState.dist - overviewState.initDist) < 40 && overviewState.y > 250 && overviewState.tipHidden && overviewState.cardClosed && overviewState.hoverCleared && overviewState.mode === 'orbit', JSON.stringify(overviewState));
 
 // 10. 手机视口可打开
@@ -501,6 +509,166 @@ const badParams = await page.evaluate(() => ({
   cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
 }));
 check('V2-4 无效直达参数安全忽略', badParams.theme === 'blueprint' && !badParams.cardOpen, JSON.stringify(badParams));
+
+// 13. 教学楼 A/B 栋实景更正与二层以上架空连廊专项验收
+await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+await page.waitForTimeout(1200);
+
+// 13a. 教学楼 A/B 栋命名与核实状态
+const teachingMeta = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const byId = Object.fromEntries((g.layout.buildings || []).map((b) => [b.id, b]));
+  const ids = ['b-weiming3', 'b-weiming1', 'b-weiming2', 'b-jiaoxue'];
+  return ids.map((id) => ({
+    id,
+    label: byId[id]?.label || '',
+    confidence: byId[id]?.confidence || '',
+    summary: byId[id]?.summary || '',
+  }));
+});
+const teachingMetaOk =
+  teachingMeta.every((b) => !b.label.includes('图上未标注') && b.confidence === 'verified' && b.summary.includes('连廊')) &&
+  teachingMeta.filter((b) => ['b-weiming3', 'b-weiming1'].includes(b.id)).every((b) => b.label.includes('教学楼A栋')) &&
+  teachingMeta.filter((b) => ['b-weiming2', 'b-jiaoxue'].includes(b.id)).every((b) => b.label.includes('教学楼B栋'));
+check('教学楼A/B栋命名与verified状态', teachingMetaOk, JSON.stringify(teachingMeta.map((b) => `${b.id}:${b.label}(${b.confidence})`)));
+
+// 13b. 搜索"教学楼"同时匹配 A栋 与 B栋
+await page.locator('#search-box .sb-input').fill('教学楼');
+await page.waitForTimeout(200);
+const teachSearch = await page.evaluate(() => window.__GZUCM__.search.getState());
+check(
+  '搜索教学楼同时匹配A栋和B栋',
+  teachSearch.open && teachSearch.names.some((n) => n.includes('教学楼A栋')) && teachSearch.names.some((n) => n.includes('教学楼B栋')),
+  JSON.stringify(teachSearch)
+);
+
+// 13c. 搜索"教学楼B栋"可正常聚焦并弹卡
+await page.locator('#search-box .sb-input').fill('教学楼B栋');
+await page.waitForTimeout(200);
+const bSearch = await page.evaluate(() => window.__GZUCM__.search.getState());
+await page.keyboard.press('Enter');
+await page.waitForTimeout(1500);
+const bFocus = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const cardTitle = document.querySelector('#landmark-card h2')?.textContent || '';
+  const cardConf = document.querySelector('#landmark-card .card-confidence')?.textContent || '';
+  const cardSummary = document.querySelector('#landmark-card .card-summary')?.textContent || '';
+  const tip = document.getElementById('building-tip')?.textContent || '';
+  const tipShown = document.getElementById('building-tip')?.style.display !== 'none';
+  const target = g.layout.buildings.find((b) => b.label === cardTitle);
+  const bd = target ? g.bounds[target.id] : null;
+  const camDist = bd ? Math.hypot(g.camera.position.x - (bd.min[0] + bd.max[0]) / 2, g.camera.position.z - (bd.min[2] + bd.max[2]) / 2) : Infinity;
+  return {
+    searchCount: window.__GZUCM__.search.getState().count,
+    cardOpen: document.getElementById('landmark-card').classList.contains('is-open'),
+    cardTitle,
+    cardConf,
+    hasSkybridgeSummary: cardSummary.includes('连廊'),
+    tip,
+    tipShown,
+    camDist: +camDist.toFixed(1),
+    mode: g.modes.mode,
+  };
+});
+check(
+  '搜索教学楼B栋聚焦并弹卡',
+  bSearch.count >= 2 && bFocus.cardOpen && bFocus.cardTitle.includes('教学楼B栋') && bFocus.cardConf === '官网核实' && bFocus.hasSkybridgeSummary && bFocus.tipShown && bFocus.tip.includes('教学楼B栋') && bFocus.camDist < 260 && bFocus.mode === 'orbit',
+  JSON.stringify(bFocus)
+);
+
+// 13d. 架空连廊造型、底层净空 >=4.5m 与三主题换色
+const skyCheck = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const grp = g.skybridges;
+  if (!grp) return { ok: false, reason: 'no skybridges group' };
+  const missingTheme = [];
+  const bodies = [];
+  grp.updateMatrixWorld(true);
+  grp.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const hasKey = !!o.userData?.themeKey && mats.every((m) => !!m?.userData?.themeKey);
+    if (!hasKey) missingTheme.push(o.name || o.geometry?.type);
+    if (o.userData?.isSkybridgeBody) {
+      const box = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+      const minY = box.min.y + o.position.y;
+      bodies.push({ parent: o.parent?.name, minY: +minY.toFixed(2) });
+    }
+  });
+  const clearances = grp.children.map((c) => ({ id: c.name, clearanceY: +Number(c.userData?.clearanceY || 0).toFixed(2) }));
+  return {
+    count: grp.children.length,
+    missingTheme,
+    bodies,
+    clearances,
+    ok: grp.children.length === 4 && missingTheme.length === 0 && bodies.length === 4 && bodies.every((b) => b.minY >= 4.5) && clearances.every((c) => c.clearanceY >= 4.5),
+  };
+});
+check('架空连廊造型与底层净空≥4.5m', skyCheck.ok, JSON.stringify(skyCheck));
+
+const skyThemeColors = {};
+for (const theme of ['blueprint', 'realistic', 'cartoon']) {
+  await page.evaluate((t) => window.__GZUCM__.themes.apply(t), theme);
+  await page.waitForTimeout(100);
+  skyThemeColors[theme] = await page.evaluate(() => {
+    let hex = null;
+    window.__GZUCM__.skybridges.traverse((o) => {
+      if (!hex && o.isMesh && o.userData?.isSkybridgeBody) {
+        const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        hex = m?.color?.getHexString() || null;
+      }
+    });
+    return hex;
+  });
+}
+await page.evaluate(() => window.__GZUCM__.themes.apply('blueprint'));
+check(
+  '架空连廊三主题换色正常',
+  skyThemeColors.blueprint === 'ffffff' && skyThemeColors.realistic === 'e3dccd' && skyThemeColors.cartoon === 'fff7e6',
+  JSON.stringify(skyThemeColors)
+);
+
+// 13e. 第一人称从架空连廊下方穿过不被挡住
+await page.evaluate(() => document.querySelector('#landmark-card .card-close')?.click());
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="walk"]').click());
+await page.waitForTimeout(200);
+const underValid = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const SCALE = 1.099, OX = 512, OY = 360;
+  return (g.layout.skybridges || []).map((sb) => {
+    const mx = sb.id === 'sb-ab-south' ? 13.4 : ((sb.fromPx[0] + sb.toPx[0]) / 2 - OX) * SCALE;
+    const mz = sb.id === 'sb-ab-south' ? -126.4 : ((sb.fromPx[1] + sb.toPx[1]) / 2 - OY) * SCALE;
+    return { id: sb.id, x: +mx.toFixed(1), z: +mz.toFixed(1), valid: g.modes.walk.isValid(mx, mz) };
+  });
+});
+const sbStart = await page.evaluate(() => {
+  const g = window.__GZUCM__;
+  const sb = g.layout.skybridges.find((s) => s.id === 'sb-a-ns');
+  const SCALE = 1.099, OX = 512, OY = 360;
+  const mx = ((sb.fromPx[0] + sb.toPx[0]) / 2 - OX) * SCALE;
+  const mz = ((sb.fromPx[1] + sb.toPx[1]) / 2 - OY) * SCALE;
+  g.modes.walk.setPosition(mx - 6.1, mz); // 连廊西侧外
+  g.modes.walk.setOrientation(-Math.PI / 2, 0); // 朝东 (+X)
+  return { mx, mz, startX: mx - 6.1, targetX: mx + 5.9 };
+});
+await page.keyboard.down('ShiftLeft');
+await page.keyboard.down('KeyW');
+let curX = sbStart.startX;
+for (let i = 0; i < 60; i++) {
+  await page.waitForTimeout(300);
+  curX = await page.evaluate(() => window.__GZUCM__.modes.walk.getPosition().x);
+  if (curX > sbStart.targetX) break;
+}
+await page.keyboard.up('KeyW');
+await page.keyboard.up('ShiftLeft');
+check(
+  '第一人称可穿过架空连廊下方',
+  underValid.length === 4 && underValid.every((u) => u.valid) && curX > sbStart.targetX,
+  JSON.stringify({ underValid, startX: +sbStart.startX.toFixed(1), endX: +curX.toFixed(1), targetX: +sbStart.targetX.toFixed(1) })
+);
+await page.evaluate(() => document.exitPointerLock?.());
+await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-mode="orbit"]').click());
+await page.waitForTimeout(200);
 
 check('V2-4 全程控制台零报错', errors.length === 0, errors.join(' | '));
 

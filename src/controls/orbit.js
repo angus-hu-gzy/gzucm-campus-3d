@@ -146,6 +146,12 @@ export function createOrbitControls(camera, domElement, opts = {}) {
         distance = desiredDistance;
         azimuth = desiredAzimuth;
         polar = desiredPolar;
+        camera.position.set(
+          target.x + distance * Math.sin(polar) * Math.sin(azimuth),
+          target.y + distance * Math.cos(polar),
+          target.z + distance * Math.sin(polar) * Math.cos(azimuth)
+        );
+        camera.lookAt(target);
       }
     },
     /** 当前状态（供模式切换 / 测试用） */
