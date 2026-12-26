@@ -519,7 +519,7 @@
     },
     {
       "id": "yulan",
-      "label": "玉兰路（大会堂西侧）",
+      "label": "玉兰路（学生活动中心西侧）",
       "pointsPx": [
         [
           462,
@@ -685,7 +685,7 @@
     },
     {
       "id": "green-hall-south",
-      "label": "大会堂南草坪",
+      "label": "学生活动中心南草坪",
       "pointsPx": [
         [
           470,
@@ -771,7 +771,7 @@
         46
       ],
       "height": 24.5,
-      "rotation": 20,
+      "rotation": 200,
       "kind": "museum",
       "summary": "全国高校首批国家二级博物馆，建筑中部高、两侧低，青绿色玻璃幕墙配白色构架，集中展示中医药文化。位于图书馆西侧、药王山东麓。",
       "departments": [
@@ -1851,7 +1851,7 @@
     },
     {
       "id": "b-dahuitang",
-      "label": "大会堂",
+      "label": "学生活动中心",
       "centerPx": [
         518,
         398
@@ -1979,11 +1979,12 @@
       ],
       "footprintSource": "osm:way/306989521",
       "departments": [
+        "学生活动中心",
         "公共礼堂"
       ],
-      "summary": "学校举办开学/毕业典礼、大型学术报告及文艺活动的主要礼堂空间。",
+      "summary": "大学城校区学生活动中心（位于博物馆南侧/后方，含礼堂报告厅与学生活动空间），举办开学与毕业典礼、学术报告及校园文艺社团活动。",
       "source": "https://www.gzucm.edu.cn/",
-      "confidence": "estimated"
+      "confidence": "verified"
     },
     {
       "id": "b-weiming1",

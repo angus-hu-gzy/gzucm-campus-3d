@@ -51,12 +51,12 @@
         60,
         46
       ],
-      "rotation": 20,
+      "rotation": 200,
       "confidence": "ortho-osm",
       "cameraView": {
-        "azimuth": -0.28,
-        "polar": 1.04,
-        "distance": 88
+        "azimuth": 2.75,
+        "polar": 1.06,
+        "distance": 84
       },
       "summary": "全国高校首批国家二级博物馆，建筑中部高、两侧低，青绿色玻璃幕墙配白色构架，集中展示中医药文化。位于图书馆西侧、药王山东麓。",
       "source": "https://www.gzucm.edu.cn/xxgk/xyjg.htm",

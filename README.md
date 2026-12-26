@@ -68,7 +68,7 @@ npm.cmd run preview    # 预览构建产物 http://127.0.0.1:4173/
 ```bash
 node scripts/coord-check.mjs    # 坐标换算/方位/尺度/轮廓内外/包围盒相交 自检（无需 preview）
 node scripts/layout-check.mjs   # 建筑两两不相交/四角在轮廓内/河道净距/景观不穿模（无需 preview）
-node scripts/verify.mjs         # 38 项交互验收：列表/卡片/行走/碰撞/走近/主题/悬停/提示条/搜索/全景/小屏响应式 + V2-4 路牌/直达链接/分享/出生帧不弹卡
+node scripts/verify.mjs         # 46 项交互验收：列表/卡片/行走/碰撞/走近/主题/悬停/提示条/搜索/全景/小屏响应式 + V2-4 路牌/直达链接/分享/连廊穿行/药王山避让
 node scripts/ux-check.mjs       # 出生点/拖拽兜底/卡片-小地图联动/控制台零报错（截图到 debug/）
 node scripts/scenic-check.mjs   # 景观地标 themeKey/三主题换色/走近触发/通路采样
 node scripts/glb-check.mjs      # GLB 替换成功 + 失败静默回退
@@ -131,7 +131,9 @@ debug/                    调试产物（gitignore）
 - [x] V2-3 移动端第一人称触控虚拟摇杆与手势优化（mobile-walk-check 19 项）
 - [x] V2-4 直达分享链接 + 外围方位路牌 + 触控细节打磨（verify 38 项 / mobile-walk 23 项，含出生帧误弹卡修复）
 - [x] V2-5 去毛胚软装精修（天空穹顶/程序化贴图/水波/路灯/校门，零外部资源，验收基线全保持）
-- [x] V2-2 图书馆 Blender 精模接入（`public/models/library.glb`，脚本 `scripts/blender/build_library.py`，7 槽 PBR 材质全兼容三主题）
+- [x] V2-2 图书馆 Blender 精模接入（`public/models/library.glb`，脚本 `scripts/blender/build_library.py`，朝西对博物馆广场）
+- [x] V2-2 广东中医药博物馆 Blender 精模接入（`public/models/museum.glb`，脚本 `scripts/blender/build_museum.py`，`rotation: 200°` 朝北对中心广场，左侧图书馆、右侧药王山）
+- [x] 实景纠偏：原“大会堂”（`b-dahuitang`）更名为“学生活动中心”（`confidence: "verified"`），第一人称避开药王山抬升台地
 
 ## 已知事项
 

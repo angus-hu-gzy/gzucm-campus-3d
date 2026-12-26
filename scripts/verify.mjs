@@ -36,6 +36,7 @@ page.on('requestfailed', (r) => {
 });
 
 await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+await page.waitForFunction(() => !!window.__GZUCM__, { timeout: 15000 });
 await page.waitForTimeout(1500);
 
 check('初始化句柄存在', await page.evaluate(() => !!window.__GZUCM__));
@@ -148,8 +149,8 @@ const orbitHint = await page.evaluate(() => {
 });
 check('轨道操作提示正确', orbitHint.mode === 'orbit' && orbitHint.visible && orbitHint.text.includes('滚轮缩放') && orbitHint.text.includes('悬停建筑'), JSON.stringify(orbitHint));
 
-// 7c. 悬停普通建筑显示名称浮标：对大会堂 AABB 内采样点做投影+射线自检（pickAt 与悬停同一条射线），
-//     找到确实命中大会堂的屏幕点后 mousemove，验证浮标；相机阻尼未到位时轮询重试。
+// 7c. 悬停普通建筑显示名称浮标：对学生活动中心 AABB 内采样点做投影+射线自检（pickAt 与悬停同一条射线），
+//     找到确实命中学生活动中心的屏幕点后 mousemove，验证浮标；相机阻尼未到位时轮询重试。
 await page.evaluate(() => {
   const g = window.__GZUCM__;
   const bd = g.bounds['b-dahuitang'];
@@ -168,7 +169,7 @@ for (let i = 0; i < 30; i++) {
     const cz = (bd.min[2] + bd.max[2]) / 2;
     const sx = bd.max[0] - bd.min[0];
     const sz = bd.max[2] - bd.min[2];
-    // 屋顶面采样：中心 + 内外偏移，找 pickAt 确认命中大会堂的点
+    // 屋顶面采样：中心 + 内外偏移，找 pickAt 确认命中学生活动中心的点
     for (const [fx, fz] of [[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15], [0.25, 0.1], [-0.25, -0.1]]) {
       const v = g.camera.position.clone().set(cx + fx * sx, bd.max[1] * 0.95, cz + fz * sz).project(g.camera);
       const x = ((v.x + 1) / 2) * window.innerWidth;
@@ -192,7 +193,7 @@ for (let i = 0; i < 30; i++) {
   }));
   if (hoverState.hoveredId === 'b-dahuitang') break;
 }
-check('悬停建筑显示名称', hoverState.hoveredId === 'b-dahuitang' && hoverState.tipShown && hoverState.tipText === '大会堂', JSON.stringify({ pt: hoverPt, ...hoverState }));
+check('悬停建筑显示名称', hoverState.hoveredId === 'b-dahuitang' && hoverState.tipShown && hoverState.tipText === '学生活动中心', JSON.stringify({ pt: hoverPt, ...hoverState }));
 // 移开：选一个 pickAt 确认为空的屏幕点（左缘可能是列表 UI 或建筑，不能盲选）
 const emptyPt = await page.evaluate(() => {
   const g = window.__GZUCM__;
@@ -331,7 +332,7 @@ const gongkeCard = await page.evaluate(() => ({
 }));
 check('V2-1 医工楼信息卡片', gongkeCard.open && gongkeCard.title === '医工楼' && gongkeCard.kind === '校园建筑' && gongkeCard.depts.includes('医学信息工程学院') && gongkeCard.summary.includes('生物医学工程') && gongkeCard.conf === '官网核实', JSON.stringify(gongkeCard));
 
-// 9b-3. V2-1：点击场景内普通建筑（大会堂）弹卡。复用悬停测试的投影采样法找命中点。
+// 9b-3. V2-1：点击场景内普通建筑（学生活动中心）弹卡。复用悬停测试的投影采样法找命中点。
 await page.evaluate(() => {
   const g = window.__GZUCM__;
   const bd = g.bounds['b-dahuitang'];
@@ -367,9 +368,9 @@ for (let i = 0; i < 30; i++) {
     kind: document.querySelector('#landmark-card .card-kind').textContent,
     conf: document.querySelector('#landmark-card .card-confidence').textContent,
   }));
-  if (hallCard.open && hallCard.title === '大会堂') break;
+  if (hallCard.open && hallCard.title === '学生活动中心') break;
 }
-check('V2-1 点击大会堂弹建筑卡片', hallCard.open && hallCard.title === '大会堂' && hallCard.kind === '校园建筑' && hallCard.conf === '信息为估算，待核对', JSON.stringify(hallCard));
+check('V2-1 点击学生活动中心弹建筑卡片', hallCard.open && hallCard.title === '学生活动中心' && hallCard.kind === '校园建筑' && hallCard.conf === '官网核实', JSON.stringify(hallCard));
 
 // 9c. 回到全景：复位到初始鸟瞰机位并清除高亮/卡片
 await page.evaluate(() => document.querySelector('#topbar .tb-btn[data-action="overview"]').click());
@@ -474,6 +475,7 @@ await page.waitForTimeout(200);
 // 12. V2-4：直达分享链接 —— ?focus=b-gongke&theme=realistic 自动写实主题 + 医工楼卡片 + 分享复制反馈
 await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
 await page.goto(url + '?focus=b-gongke&theme=realistic', { waitUntil: 'networkidle', timeout: 30000 });
+await page.waitForFunction(() => !!window.__GZUCM__, { timeout: 15000 });
 await page.waitForTimeout(2200); // 飞行 700ms + 高亮 750ms + 阻尼余量
 const deepLink = await page.evaluate(() => {
   const g = window.__GZUCM__;
@@ -505,6 +507,7 @@ await page.waitForTimeout(1800);
 check('V2-4 分享按钮文案恢复', (await page.evaluate(() => document.querySelector('#landmark-card .card-share').textContent)) === '分享');
 // 无效参数不报错：?focus=不存在的id&theme=无效值 → 保持默认白模、无卡片
 await page.goto(url + '?focus=no-such-id&theme=neon', { waitUntil: 'networkidle', timeout: 30000 });
+await page.waitForFunction(() => !!window.__GZUCM__, { timeout: 15000 });
 await page.waitForTimeout(1200);
 const badParams = await page.evaluate(() => ({
   theme: window.__GZUCM__.themes.current,
@@ -514,6 +517,7 @@ check('V2-4 无效直达参数安全忽略', badParams.theme === 'blueprint' && 
 
 // 13. 教学楼 A/B 栋实景更正与二层以上架空连廊专项验收
 await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+await page.waitForFunction(() => !!window.__GZUCM__, { timeout: 15000 });
 await page.waitForTimeout(1200);
 
 // 13a. 教学楼 A/B 栋命名与核实状态

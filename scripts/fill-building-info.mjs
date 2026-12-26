@@ -18,12 +18,12 @@ const verified = {
   'b-jiepo': { departments: ['基础医学院人体解剖学系'], summary: '专用于人体解剖学实验、局部解剖学教学及标本陈列的专业实验楼宇。' },
   'b-yike': { departments: ['科技创新中心'], summary: '校区重要科研综合体，广州中医药大学科技创新中心（大学城校区）及大型仪器共享平台所在区域。' },
   'b-guojixueyuan': { departments: ['国际学院'], summary: '国际学院所在地，负责来华留学生及港澳台学生的招生、培养与日常管理。' },
+  'b-dahuitang': { departments: ['学生活动中心', '公共礼堂'], summary: '大学城校区学生活动中心（位于博物馆南侧/后方，含礼堂报告厅与学生活动空间），举办开学与毕业典礼、学术报告及校园文艺社团活动。' },
 };
 const estimated = {
   'b-xinyao': { departments: ['新药研发'], summary: '承担学校中药与新药开发相关科研工作的专业研究机构。' },
   'b-bangong': { departments: ['行政办公'], summary: '大学城校区综合行政与管理办公楼宇。' },
   'b-jiaoxue': { departments: ['公共教学'], summary: '大学城校区主要公共教学楼之一，承担各学院日常本科与研究生课堂教学。' },
-  'b-dahuitang': { departments: ['公共礼堂'], summary: '学校举办开学/毕业典礼、大型学术报告及文艺活动的主要礼堂空间。' },
   'b-guoji': { departments: ['国际交流'], summary: '位于国际学院北侧的配套教学与国际交流楼宇。' },
   'b-weiming1': { departments: ['公共教学'], summary: '教学楼群配套教学用房（具体楼栋名称待实地核对）。' },
   'b-weiming2': { departments: ['公共教学'], summary: '教学楼群配套教学用房（具体楼栋名称待实地核对）。' },
